@@ -4,6 +4,61 @@ Every normative change to the specification is dated here. Section numbers refer
 
 **Release status.** v0.1-draft.2 was published on 2026-11-21 as the first public revision. Revisions are numbered `draft.N`; a revision that changes bytes on the wire says so, and implementations of different drafts are not expected to interoperate.
 
+## v0.1-draft.3 — 2026-12-25 (wire-incompatible with draft.2)
+
+The first draft meant to be complete enough to implement. It adds groups, writes the missing test vectors, and settles every item that needed only a decision. The reasons, with the best argument against each, are in the author's decision log of the same date and in the explainer.
+
+**Decisions**
+
+- **Groups are in (§1, §5.1, §5.3, §9).** A session has 2 to 15 participants under one profile. This reverses the draft.2 decision to defer more than two. Draft.2 asked for a membership rule that tells each participant the expected count before it reveals; the count now travels in the code. No cryptographer has reviewed the group form, and the review stays a condition of the freeze.
+- **Codes are generated only (§5.1).** Twelve characters: a count, ten random characters, and a check character. User-chosen codes are withdrawn, and with them the entropy meter.
+- **The string is 12 decimal digits, typed by the listeners (§6.8).** It was 12 base-31 characters compared by eye. Every pair of participants has to speak directly, and the rules for doing it in several calls are stated.
+- **The relay stores nothing (§5.3, §7.1).** The draft.2 rule that a relay keeps and replays hellos is withdrawn. A roll call among the clients replaces it.
+- **Every input of a request carries its full previous transaction (§6.7).** Draft.2 also let a software signer with its own chain access use a "trusted UTXO lookup," which made one request valid for one signer and not for another.
+
+**Session layer**
+
+- §5.1: strict normalization, refusals, and the check character. §5.2: the same derivation, over the 12-character code.
+- §5.3: roll call (capability bit 15), a 10-second clock, membership that freezes only when exactly `n - 1` others have answered, rules for surplus arrivals, replayed hellos, and roll calls after the freeze.
+- §5.4: all-zero X25519 output is refused. `sk` is erased at the freeze.
+- §5.6: a code is never part of a link.
+
+**Envelopes**
+
+- §6.1: `mid` is no longer sent (header key 7 withdrawn); `round` is sent instead (key 10). `re` is required on types 7, 8, and 17. The one-message-per-type rule is explicit.
+- §6.2: types 4 (SESSION_FINALIZE) and 5 are withdrawn. A reserved or withdrawn type aborts. Private types are ignored if unknown.
+- §6.3, §6.4: strict decoding, the order of the receiver's steps, and which failures are silent.
+- §6.5, §8.3: **resend.** A gap asks for the missing bytes, and a sender repeats its stored envelopes exactly. Draft.2 ended the session at any gap. Nothing is ever encrypted again.
+
+**Setup**
+
+- §6.6: SESSION_INIT carries `account` instead of a derivation template. KEY_CONTRIBUTION carries canonical text only. DESCRIPTOR_CONFIRM carries the network, because testnet and signet wallets with the same keys are otherwise indistinguishable. The message that corrected a rejected contribution is gone: a bad contribution aborts. Consent wording for thresholds of 1 and of `n`.
+- §6.6: *wallet agreed* and *ready to fund* are separate; the checkpoint may be done after the session.
+- §6.6a: the canonical text follows the form in C. Raw's draft BIP (`h`, `/<0;1>/*`) and `descriptor_hash` covers the checksum. P2SH-P2WSH is defined in full. Import rules.
+
+**Signing**
+
+- §6.7: seven checks (a) to (g), the last of them a size limit; strict DER and low-S; a response is the request plus new partial signatures and nothing else; a key signs every input or none; the exact fields of a finalized input; what a signer checks in PSBT_COMBINE; ERROR code 15 `nothing_to_add`. A timer never discards a released signature. An implementation must not tell a signer that the others were shown the same payment.
+
+**Lifecycle**
+
+- §6.8: *does not match* is available from joining until the outcome, and through the afterglow of *wallet agreed*. A session that dies before the string is shown is reported as possible interference.
+- §8.2: 24 hours to gather; 30 minutes idle and 120 in total after the freeze; shorter limits for signers and requesters, staggered so that signatures rarely leave for a requester that has gone; no request later than 90 minutes after the freeze; a two-minute afterglow.
+- §8.4: one local outcome per participant.
+- §7.1: joining, framing, and limits; the relay keeps no timers for a ceremony. §7.4: the full table of what a relay sees.
+
+**Corrections to draft.2**
+
+- Two of its rules contradicted each other. §6.6 let a participant correct a rejected contribution after an ERROR, while §6.1 made a second message of one type an identity conflict that aborts.
+- Its rejoin rule (§8.3) let a participant come back with its state, and no rule said how it would get what it had missed. A missed message then ended the session as a gap.
+
+**Evidence**
+
+- `vectors/`: eight files made by a new generator: every derivation, eleven whole sessions, and 83 refusal scripts. They replace the draft.2 vectors, which covered derivations only. The tools need no third-party package.
+- `tools/independent-signer/`: a second implementation, written from the text by an AI system without sight of the first. Its five `FINDINGS` files list what the text got wrong on the way to this version.
+- `conformance-suite-spec-v0.1-draft.md`: rewritten and much shorter. The vectors now carry what the old document described in prose.
+- Explainer rewritten for this version. Review questions Q1 and Q3 restated.
+
 ## v0.1-draft.2 — 2026-11-18 (wire-incompatible with draft.1)
 
 Response to an external design and clarity review of draft.1 received 2026-11-18 and discussed the same day; the review, the author's response, and the reviewer's evaluation of the response are in the author's working files, and the one discussion that produced a recorded alternative is `spec/notes/forwarding-and-multikey-note-2026-11-18.md`. Two decisions by the author are recorded first; the rest is specification.

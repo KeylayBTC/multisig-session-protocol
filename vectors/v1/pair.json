@@ -1,0 +1,27 @@
+{
+ "suite": "msp-v1",
+ "draft": "v0.1-draft.3",
+ "spec": "5.4",
+ "K_code": "b08940145bde4d764631aae6c1a0891f4579e390852f1b44820964015e2ca3e0",
+ "channel_id": "8d551155dc69efb9098f6af5b87d10930bf28e205c8170e6c0a4a20cf327eb65",
+ "a": {
+  "sk": "2bd4f151a49ceb37565b088702cf0626a9b6850fe78ac070e81ac6223712bc80",
+  "pk": "47e2b23ba201e1a1565c89403c92644a845e64c3e53a8a3fb891bc15d7f0ee38"
+ },
+ "b": {
+  "sk": "8d68140e4838f061ea7b97d8ded6e626daddb7dd143e79a0caf5580404422853",
+  "pk": "c8c36d7d511a9b2c63a9e5efe617711e000c42bdf5b1edaf0b0b2ef712c4f972"
+ },
+ "shared_secret": "0ca1b66a8defcd8ac5d51118f4f4e025d23b7b9caaf5ec0563fb218bddd7961d",
+ "info": "4d53502d56312d504149528d551155dc69efb9098f6af5b87d10930bf28e205c8170e6c0a4a20cf327eb6547e2b23ba201e1a1565c89403c92644a845e64c3e53a8a3fb891bc15d7f0ee38c8c36d7d511a9b2c63a9e5efe617711e000c42bdf5b1edaf0b0b2ef712c4f972",
+ "K_AB": "216e12c5deeacfc518179a8e5fdec7fd720481caa0b7129f1dec5a17d44600b4",
+ "refuse_all_zero_shared_secret": [
+  "0000000000000000000000000000000000000000000000000000000000000000",
+  "0100000000000000000000000000000000000000000000000000000000000000",
+  "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+  "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+  "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+  "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800",
+  "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157"
+ ]
+}

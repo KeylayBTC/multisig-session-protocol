@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -12,7 +15,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install embit (for the address checks)
-        run: pip install embit
-      - name: Verify test vectors
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The vector files are what the generator writes
+        run: python3 vectors/gen-vectors.py --check
+      - name: The reference model agrees with them
         run: python3 tools/verify-vectors.py
+      - name: The independent signer agrees with them
+        run: node tools/independent-signer/run-vectors.js
+      - name: The independent signer's own checks
+        run: node tools/independent-signer/checks.js
+      - name: Simulated sessions, honest and attacked
+        run: node tools/independent-signer/fuzz.js --quick

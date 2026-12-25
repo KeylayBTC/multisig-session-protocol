@@ -1,0 +1,207 @@
+{
+ "suite": "msp-v1",
+ "draft": "v0.1-draft.3",
+ "spec": "6.1, 6.3, 6.4",
+ "K_AB": "216e12c5deeacfc518179a8e5fdec7fd720481caa0b7129f1dec5a17d44600b4",
+ "channel_id": "8d551155dc69efb9098f6af5b87d10930bf28e205c8170e6c0a4a20cf327eb65",
+ "a": "47e2b23ba201e1a1565c89403c92644a845e64c3e53a8a3fb891bc15d7f0ee38",
+ "b": "c8c36d7d511a9b2c63a9e5efe617711e000c42bdf5b1edaf0b0b2ef712c4f972",
+ "mids": [
+  {
+   "sender": "a",
+   "type": 6,
+   "round": 0,
+   "mid": "2cdfcd4a3f706cdb4f2275d4dd388324"
+  },
+  {
+   "sender": "b",
+   "type": 7,
+   "round": 0,
+   "mid": "9ad867421a674c665691ff35b2a6db24"
+  }
+ ],
+ "seal": [
+  {
+   "name": "SAS_REVEAL a to b",
+   "sender": "a",
+   "type": 9,
+   "ctr": 1,
+   "plaintext": "a10158201ef8a7a89b068499806fb16d4dc6db4966d5e1717447ad50c58e3556c143bb5d",
+   "re": null,
+   "nonce": "000000000000000000000001",
+   "aad": "a70101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010a00",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00"
+  },
+  {
+   "name": "SAS_REVEAL b to a",
+   "sender": "b",
+   "type": 9,
+   "ctr": 1,
+   "plaintext": "a101582095de2ee72aa214e491df32e83444ec1ae03eda183eb3eeeb57fc5521a9d3ad18",
+   "re": null,
+   "nonce": "010000000000000000000001",
+   "aad": "a70101020903488d551155dc69efb904482556c96f7da7c5400548430ab754ad58f00406010a00",
+   "envelope": "a80101020903488d551155dc69efb904482556c96f7da7c5400548430ab754ad58f00406010958341be879b932bdb15779ec70b7194846cd841ce5b1812535aa1d9f4a63a501c0321f3fbcbacb7cbb9b6e5d3993b4269013925fabfe0a00"
+  },
+  {
+   "name": "PSBT_RESPONSE with re",
+   "sender": "b",
+   "type": 7,
+   "ctr": 2,
+   "plaintext": "a1014570736274ff",
+   "re": "2cdfcd4a3f706cdb4f2275d4dd388324",
+   "nonce": "010000000000000000000002",
+   "aad": "a80101020703488d551155dc69efb904482556c96f7da7c5400548430ab754ad58f004060208502cdfcd4a3f706cdb4f2275d4dd3883240a00",
+   "envelope": "a90101020703488d551155dc69efb904482556c96f7da7c5400548430ab754ad58f004060208502cdfcd4a3f706cdb4f2275d4dd38832409581843a70da740fec7b459f67704b205fb210b4009889d5df5500a00"
+  },
+  {
+   "name": "ERROR user_declined",
+   "sender": "b",
+   "type": 17,
+   "ctr": 2,
+   "plaintext": "a1010d",
+   "re": "2cdfcd4a3f706cdb4f2275d4dd388324",
+   "nonce": "010000000000000000000002",
+   "aad": "a80101021103488d551155dc69efb904482556c96f7da7c5400548430ab754ad58f004060208502cdfcd4a3f706cdb4f2275d4dd3883240a00",
+   "envelope": "a90101021103488d551155dc69efb904482556c96f7da7c5400548430ab754ad58f004060208502cdfcd4a3f706cdb4f2275d4dd388324095343a74553f4277eabdb0d979fedcce88ea3135d0a00"
+  },
+  {
+   "name": "header counter above 255",
+   "sender": "a",
+   "type": 2,
+   "ctr": 256,
+   "plaintext": "a201617802f4",
+   "re": null,
+   "nonce": "000000000000000000000100",
+   "aad": "a70101020203488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c540061901000a00",
+   "envelope": "a80101020203488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c540061901000956bfdb8ed01647bb224a50ba2b41d81319763e045a903f0a00"
+  }
+ ],
+ "drop": [
+  {
+   "why": "ciphertext bit flipped",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349cf2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "authentication"
+  },
+  {
+   "why": "tag bit flipped",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6160a00",
+   "stage": "authentication"
+  },
+  {
+   "why": "type changed",
+   "envelope": "a80101020203488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "authentication"
+  },
+  {
+   "why": "round changed",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a01",
+   "stage": "authentication"
+  },
+  {
+   "why": "counter changed",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006020958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "authentication"
+  },
+  {
+   "why": "sender and recipient swapped (reflection)",
+   "envelope": "a80101020903488d551155dc69efb904482556c96f7da7c5400548430ab754ad58f00406010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "authentication"
+  },
+  {
+   "why": "field 7 (mid) present, as in draft.2",
+   "envelope": "a90101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010750000000000000000000000000000000000958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "structure"
+  },
+  {
+   "why": "counter zero",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006000958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "structure"
+  },
+  {
+   "why": "re on a type that never carries it",
+   "envelope": "a90101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010850000000000000000000000000000000000958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "structure"
+  },
+  {
+   "why": "no tag",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c5400601094f0000000000000000000000000000000a00",
+   "stage": "structure"
+  },
+  {
+   "why": "trailing byte",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a0000",
+   "stage": "structure"
+  },
+  {
+   "why": "truncated",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a",
+   "stage": "structure"
+  },
+  {
+   "why": "integer not in shortest form",
+   "envelope": "a80101020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c5400618010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c504b29d59343678de37645156ed76824b6f0a00",
+   "stage": "structure"
+  },
+  {
+   "why": "wire version 2",
+   "envelope": "a80102020903488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "structure"
+  },
+  {
+   "why": "PSBT_RESPONSE without re",
+   "envelope": "a80101020703488d551155dc69efb90448430ab754ad58f00405482556c96f7da7c54006010958349df2e66a5b6426c26e4c89ff8ea3f6600d7568eca01a3c84d839b28b9f61f83ee182c50401543f2cd7b380d6f564e3910543c6170a00",
+   "stage": "structure"
+  }
+ ],
+ "malformed_body": [
+  {
+   "why": "not a map",
+   "body": "80"
+  },
+  {
+   "why": "indefinite length",
+   "body": "bf0158200000000000000000000000000000000000000000000000000000000000000000ff"
+  },
+  {
+   "why": "duplicate key",
+   "body": "a201000100"
+  },
+  {
+   "why": "keys out of order",
+   "body": "a202000100"
+  },
+  {
+   "why": "text key",
+   "body": "a1613100"
+  },
+  {
+   "why": "invalid UTF-8",
+   "body": "a10161ff"
+  },
+  {
+   "why": "float",
+   "body": "a101f90000"
+  },
+  {
+   "why": "null",
+   "body": "a101f6"
+  },
+  {
+   "why": "trailing byte",
+   "body": "a1010000"
+  },
+  {
+   "why": "tag",
+   "body": "a101c100"
+  },
+  {
+   "why": "negative integer",
+   "body": "a10120"
+  },
+  {
+   "why": "length not in shortest form",
+   "body": "a101580100"
+  }
+ ]
+}

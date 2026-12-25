@@ -1,61 +1,74 @@
-# MSP — questions for cryptographic review
+# MSP: questions for cryptographic review
 
-*Recorded 2026-10-08; Q1 revised and Q2 narrowed 2026-11-09 after the SAS commitment was adopted; Q1 revised again and Q3/Q4 extended 2026-11-18 after an external design review moved the nonce reveal ahead of every other message (spec v0.1-draft.2). These are the questions the external review (OpenSats milestone, months 3–5) is scoped to answer, and the questions the Delving Bitcoin thread asks in public first. Section references are to the MSP draft specification v0.1. Each question states what we believe, so a reviewer can answer "yes, because…" or "no, because…" rather than start from nothing.*
-
-*When the public repository exists, each question becomes one GitHub issue, opened in the author's words before anyone else raises it.*
+*Restated 2026-12-25 for `v0.1-draft.3`. Section references are to `msp-spec-v0.1-draft.md`. Each question says what the author believes, so that a reviewer can answer yes or no, with reasons, rather than start from nothing. The author is not a cryptographer. Nothing here has been reviewed. Each question has a GitHub issue, #1 to #4. Q1 is the one the freeze waits for.*
 
 ---
 
-## Background a reviewer needs in one paragraph
+## Background in one page
 
-Participants share a short session code out of band. Each stretches it (PBKDF2-HMAC-SHA512, 300k iterations) to `K_code`, derives a public rendezvous identifier `channel_id = SHA-256("MSP-V1-CHANNEL" || K_code)`, and announces a fresh X25519 key in a hello authenticated by `HMAC(K_code, …)` (§5.2–5.3). Pairwise keys come from HKDF over the X25519 shared secret with `K_code` as salt and the channel and both public keys in `info` (§5.4). Each hello also carries a commitment to a fresh random nonce. As soon as both hellos are held, each participant reveals its nonce in a SAS_REVEAL message, and the humans compare a ~59-bit short authentication string (SAS) over `channel_id`, both session public keys, and both nonces over an authenticated side channel (§6.8) — before anything else is sent. Only then does the initiator open the ceremony. In a setup session every participant sends its account key as a plain output-descriptor key expression to the other, assembles the descriptor locally by a byte-exact function, and broadcasts its hash (§6.6–6.6a); before funding, each verifies its own key and the first address on its signing device and the humans compare the address (§6.6, pre-funding checkpoint). The relay is the adversary; the threat that matters most is a party that is on the relay path *and* holds the session code.
+Two to fifteen people share a 12-character code out of band. One character gives the number of participants `n`, ten are random (49.5 bits), and one is a check character. Each program stretches the code with PBKDF2 to `K_code` and derives a public room name, `channel_id`. Each sends a **hello** to the room: a fresh X25519 key `pk`, a commitment `cm = SHA-256("MSP-V1-SAS-COMMIT" || pk || r)` to a fresh 32-byte nonce `r`, and an HMAC of these under `K_code` (§5.3).
+
+When a program holds `n - 1` other hellos it calls the roll. When exactly those `n - 1` have answered within ten seconds, it **freezes** its list of members, erases its private key, and sends its nonce `r` to each member, encrypted under a pairwise key from X25519 and HKDF, with `K_code` as salt (§5.4). Programs freeze separately, at slightly different moments. When a program holds every nonce and each opens its commitment, it computes
+
+```
+SAS = SHA-256("MSP-V1-SAS" || channel_id || uint8(n) || sorted (pk_i || r_i) || 0x0000)  mod 10^12
+```
+
+One person reads the 12 digits aloud and every other person types them (§6.8). Until its own user confirms, a program sends nothing but nonces and aborts, and acts on nothing else. The wallet's terms, keys, confirmations, and transactions follow under the pairwise keys.
+
+The adversary runs the relay. The case that matters most is an adversary that runs the relay **and** holds the code.
 
 ---
 
-## Q1. The commitment-in-hello SAS (adopted 2026-11-09; reveal moved 2026-11-18): is it sound as specified?
+## Q1. Is the string sound, for two people and for groups?
 
-**What changed.** The October draft's SAS hashed the session keys and the descriptor hash with nothing committed, so an attacker on the relay path holding the code saw every honest value before sending its own and could birthday-search for a collision at about 2^30 per side. The draft adopts a commitment in the hello: each hello carries `cm = SHA-256("MSP-V1-SAS-COMMIT" || pk || r)` for a fresh 256-bit nonce `r`, MAC'd under `K_code`; `r` is revealed in a dedicated SAS_REVEAL message — the first AEAD message any participant sends, in setup and signing alike (draft.2; draft.1 revealed it inside KEY_CONTRIBUTION in setup, which disclosed the account key before the comparison and was withdrawn) — sent only after the sender holds the other hello; the SAS is `SHA-256("MSP-V1-SAS" || channel_id || n || sorted (pk_i || r_i) || 0x0000)` reduced modulo 31^12. `descriptor_hash` is no longer in the SAS. Membership is frozen at a participant's reveal; nothing but hellos and reveals is sent before the humans have confirmed the SAS. Nonces are never reused, and a participant keeps its own nonce until it has computed and confirmed the SAS. The design study with the alternatives considered and an independent adversarial check is `notes/sas-commitment-study-2026-11-07.md`.
+**What the author believes.** The adversary splits the honest participants into two or more views with its own keys in each. Take an honest participant X. Everything the adversary chooses in X's view is a key or a nonce behind a commitment, and all of it is fixed in hellos that X held at its freeze. X reveals `r_X` only after the freeze. So the last input to X's string is 256 random bits that the adversary did not know when it fixed the rest. Of two honest participants with different views, the one that freezes last has a string that is unpredictable at a time when the other's is at best known. They agree with probability about 10^-12, or 2^-39.9, for each session on which the adversary can interpose. No computation improves this. The adversary has to make *all* honest views agree, so the bound does not grow with `n`.
 
-**What we believe.** Every value the attacker can choose toward an honest participant X is fixed in hellos X holds before X reveals `r_X`, so `SAS_X` is a hash whose last input the attacker never saw; the attacker succeeds with probability about 2^-59 per session, with no offline work, for any n, by the Laur–Pasini argument (every party commits, every party opens after holding all commitments). Removing `descriptor_hash` is necessary (the attacker delivers its substitute contributions after seeing the honest nonces, and an xpub's chain code is 32 free bytes) and sufficient (once the keys are authenticated, contributions travel under AEAD with authenticated `from`/`to`, and DESCRIPTOR_CONFIRM catches divergence).
+This follows the structure of Vaudenay's SAS protocols and the group protocols of Laur and Pasini. The schedule is the author's own: pairwise and not broadcast reveals, separate freezes, and a roll call.
 
-**What we want from the reviewer.**
-1. Is the "reveal only after holding the other commitment, then freeze membership" rule sufficient for two parties over a pairwise channel with an interposed party, in the draft.2 schedule where both parties reveal symmetrically in a dedicated message and the ceremony opens only after both users confirm? Then: what must a group profile add so that the same argument holds for n parties, given that each participant must know the expected set before it reveals and the message that carried `n` in draft.1 (SESSION_INIT) now comes after the reveal? Is there a delivery schedule we have missed?
-2. Is removing `descriptor_hash` from the SAS sound, given DESCRIPTOR_CONFIRM under authenticated pairwise keys?
-3. Given the online-only bound, what SAS length would you accept? Twelve base-31 characters (≈59.4 bits) were sized against an offline search that no longer exists; ZRTP and Bluetooth use about 20 bits with the same structure.
+**What is asked.**
 
-## Q2. Does comparing a long value remove the need for commitment? *(narrowed 2026-11-09)*
+1. Is "reveal only after holding `n - 1` commitments, with membership then frozen" sufficient, given that participants freeze at different moments and that reveals are pairwise? Does the argument hold for `n` parties as stated?
+2. Does the roll call open anything? It adds a phase before the freeze in which a hello may be dropped and accepted again under the same key and commitment. A relay can replay hellos of people who left.
+3. The adversary learns each honest nonce as it is sent, so it can tell that the strings will differ and withhold its own. The session then stalls instead of showing a mismatch (§6.8, "A failed try can look like a fault"). The draft counts this as one try and tells users to change the code and the channel. Is that enough?
+4. Is it sound to leave the wallet out of the string, given that key contributions and confirmations travel later under the authenticated pairwise keys?
+5. Are 12 decimal digits enough for an attack that allows one try per session? ZRTP and Bluetooth use about 20 bits with a similar structure. Draft.2 used 59.
+6. Can a stranger who holds the code and takes a seat, without interposing, gain anything beyond what §4.1 and §6.8 say? The string does not catch this case. The voice count and the displaced person's screen are meant to.
 
-*With the Q1 construction the SAS permits no offline search, so it can be compared later over a verified text channel, and because it covers the session keys it detects the silent interposer that a first-address comparison cannot (item 3 below). The question becomes: is the commit-in-hello SAS, compared asynchronously over a verified text channel, sufficient for A.6? The original text follows.*
+The November study of the alternatives is in `notes/sas-commitment-study-2026-11-07.md`. It covers two participants and an earlier schedule.
 
-**What we believe.** The birthday search works because the compared value is short. If participants compare a value too long to collide by search — the wallet's first receive address (256 bits for P2WSH) or full key fingerprints — over an authenticated text channel, the search is infeasible and no commitment is needed. We propose this as the only mechanism in the asynchronous profile (A.6), where no live SAS is possible, and as an optional alternative in live sessions where participants have a verified messaging channel.
+## Q2. What should people compare when they are never online together? *(asynchronous profile, A.6; not part of v0.1)*
 
-**What we want from the reviewer.**
-1. Is that sufficient, given that each participant also checks its own key is present (§6.6a)?
-2. In the asynchronous profile the attacker has unlimited time. Is a full first address still the right value, or should the comparison cover the full `descriptor_hash` (or both)?
-3. A comparison over the *result* (the wallet) cannot detect an attacker that interposes, reads, and relays everything honestly, because the results then agree; the xpubs and descriptor leak undetected. We therefore want the asynchronous comparison to also cover a value bound to the session's key material, so that such an attacker is at least detected after the fact. What should that value be in the prekey profile (A.1), where participants never hold one simultaneous set of session keys — and can it be made long enough to resist search while remaining comparable by humans over text?
+**What we believe.** Without a live moment there is no commitment that everyone holds before anyone reveals, and the adversary has unlimited time. A short string is therefore useless. A value too long to search, compared later over a verified text channel, needs no commitment. The wallet's first address alone would reveal a substituted key and would miss an interposer that relays everything honestly and only reads. So the value must also cover the session's key material.
+
+**What is asked.**
+
+1. Is a comparison over `descriptor_hash` and a hash of the prekey bundles that were used sufficient, given that each participant checks that its own key is present (§6.6a)?
+2. How long must that value be, and can people still compare it over text?
+3. Do signatures by the contributed keys over the channel, the descriptor hash, the network, and an expiry add anything that the comparison does not?
 
 ## Q3. Is the join safe against offline guessing, and does the split-code proposal fix it?
 
-**What we believe.** The join is not a standard PAKE (password-authenticated key exchange). Everything the relay sees — `channel_id` and every hello MAC — is an offline oracle on the code. Security therefore rests on code entropy (10 characters of a 31-character set ≈ 49.5 bits) times PBKDF2 cost, and a fixed public salt means one search covers every session the relay logs (finding S11). Forward secrecy holds, so recovering a code after a session yields nothing; recovering it during a session enables active interposition.
+**What we believe.** The join is not a standard PAKE (password-authenticated key exchange). Everything the relay sees that comes from the code, meaning `channel_id` and every hello MAC, is an offline oracle on it. Security therefore rests on 49.5 random bits times the cost of PBKDF2, and a fixed public salt means that one search covers every session the relay logs. Draft.3 withdraws codes that people choose themselves, because they do not survive this. Forward secrecy holds, so a code recovered after a session yields nothing. One recovered during a session, which with 24 hours to gather can be a day, enables interposition, and the string is then the defense.
 
 Proposed fix: split the code into a short public **rendezvous segment**, the only part hashed into `channel_id`, and a **secret segment** used only as the password in CPace. The relay would then learn nothing offline about the secret; each join attempt would test one guess, online and visibly.
 
 **What we want from the reviewer.**
 1. Does the split-code + CPace design eliminate offline guessing on the secret segment?
-2. Does the rendezvous segment leak anything we have not considered — for example, correlation across sessions if users reuse rendezvous segments?
+2. Does the rendezvous segment leak anything we have not considered, for example correlation across sessions if users reuse rendezvous segments?
 3. Is CPace the right PAKE for an n-party setting built from pairwise channels, or does running it pairwise introduce a weakness a group PAKE would avoid?
 4. A practical consequence we want confirmed: under the PAKE, user-chosen memorable codes would face only online guessing, so a code of ~25–30 bits could be acceptable where today's join needs ~50. Is that reasoning sound, and what guess-rate assumption should the spec state?
-5. With a PAKE in place, is the SAS still necessary? (We believe yes — no PAKE helps if the code itself was intercepted — but want that confirmed.)
-6. *(Added 2026-11-18.)* We now state that the online-only claim requires replacing **all three** code-derived verifiers the relay can see — `channel_id`, the hello MAC, and the A.1 bundle MAC — not only the hello. Is that list complete?
+5. With a PAKE in place, is the SAS still necessary? (We believe yes, because no PAKE helps if the code itself was intercepted, but want that confirmed.)
+6. The online-only claim requires that **nothing** derived from the code is published. Appendix A.2 lists five values: `channel_id`, the hello's MAC, the salt of the pairwise keys, the salt of the session key in A.1, and any MAC on a bundle. Is the list complete?
 
-## Q4. Is the asynchronous prekey-bundle MAC sound? *(lower priority)*
+## Q4. How can the first asynchronous message be authenticated? *(asynchronous profile, A.1; not part of v0.1)*
 
-**What we believe.** Appendix A.1 authenticates prekey bundles with a MAC under `K_code` rather than with identity keys, because participants already share `K_code`. This defeats an attacker who does not hold the code from posting a bundle first. It does nothing against an attacker who does — which is the A.6 problem, handled by the signed confirmations and the first-address comparison.
+**What we believe.** Earlier drafts authenticated prekey bundles with a MAC under `K_code`. Draft.3 no longer relies on that, because such a MAC on a stored bundle is one more offline oracle on the code. Until an asynchronous password-authenticated exchange has completed a round trip, a bundle is unauthenticated, and nothing about the wallet may be sent to its owner.
 
-**What we want from the reviewer.** Confirm or refute; and note that the bundle's byte layout is not yet specified (it carries the same class of defect as the draft.1 hello MAC), so the review may need to wait for that text. *(Added 2026-11-18.)* A MAC under `K_code` on a bundle that sits on a relay is itself an offline verifier for the code; under the Q3 PAKE profile the bundle would have to be authenticated under the PAKE output instead, and the profile must say which key exists when the bundle is posted. Is there a sound way to authenticate a first bundle before any PAKE exchange has completed?
+**What is asked.** Is there a sound way to authenticate a first bundle before any exchange has completed? If not, is "send nothing about the wallet until it has" the right rule?
 
 ---
 
 ## Not in scope for this review
 
-The descriptor-assembly function (§6.6a) is a byte-exactness problem settled by test vectors, not cryptography. Transport bindings (WebSocket, Nostr, QR) do not affect the security of the session layer. Post-quantum protection is out of scope for v0.1 and is stated as a limitation.
+The descriptor-assembly function (§6.6a) is a byte-exactness problem settled by test vectors, not cryptography. Transport bindings (WebSocket, Nostr, QR) do not affect the security of the session layer. Post-quantum protection is out of scope for v0.1 and is stated as a limitation (§1.3).

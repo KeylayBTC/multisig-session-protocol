@@ -1,0 +1,93 @@
+{
+ "suite": "msp-v1",
+ "draft": "v0.1-draft.3",
+ "spec": "5.1, 5.2",
+ "alphabet": "23456789abcdefghjkmnpqrstuvwxyz",
+ "generate": [
+  {
+   "participants": 2,
+   "random10": "7k4m2xqtb9",
+   "code": "27k4m2xqtb99"
+  },
+  {
+   "participants": 3,
+   "random10": "7k4m2xqtb9",
+   "code": "37k4m2xqtb9a"
+  },
+  {
+   "participants": 9,
+   "random10": "2222222222",
+   "code": "922222222229"
+  },
+  {
+   "participants": 10,
+   "random10": "zzzzzzzzzz",
+   "code": "azzzzzzzzzz7"
+  },
+  {
+   "participants": 15,
+   "random10": "k8wdn3hvjc",
+   "code": "fk8wdn3hvjce"
+  }
+ ],
+ "accept": {
+  "inputs": [
+   "37k4m2xqtb9a",
+   "37K4M2XQTB9A",
+   "37k4-m2xq-tb9a",
+   "37K4-M2XQ-TB9A",
+   "37k4 · m2xq · tb9a",
+   "  37K4 M2XQ TB9A\n"
+  ],
+  "code": "37k4m2xqtb9a",
+  "participants": 3
+ },
+ "refuse": [
+  {
+   "why": "one character mistyped",
+   "input": "37k4mpxqtb9a",
+   "reason": "check"
+  },
+  {
+   "why": "two neighbors swapped",
+   "input": "37k42mxqtb9a",
+   "reason": "check"
+  },
+  {
+   "why": "a character that is never generated (o)",
+   "input": "37k4m2xqtb9o",
+   "reason": "character"
+  },
+  {
+   "why": "11 characters",
+   "input": "37k4m2xqtb9",
+   "reason": "length"
+  },
+  {
+   "why": "13 characters",
+   "input": "37k4m2xqtb9a2",
+   "reason": "length"
+  },
+  {
+   "why": "Cyrillic look-alike is removed, leaving 11",
+   "input": "37k4m2xqtbаa",
+   "reason": "length"
+  },
+  {
+   "why": "Kelvin sign is not a k (ASCII-only lowercasing)",
+   "input": "37K4m2xqtb9a",
+   "reason": "length"
+  },
+  {
+   "why": "count character for 16 participants, valid check character",
+   "input": "g7k4m2xqtb9q",
+   "reason": "count"
+  }
+ ],
+ "derive": {
+  "code": "37k4m2xqtb9a",
+  "salt_v1": "d1db8c9013968b828b2172582e5cf96c76b8ba82ea1e646406c3316f99b717fc",
+  "K_code": "b08940145bde4d764631aae6c1a0891f4579e390852f1b44820964015e2ca3e0",
+  "channel_id": "8d551155dc69efb9098f6af5b87d10930bf28e205c8170e6c0a4a20cf327eb65"
+ }
+}

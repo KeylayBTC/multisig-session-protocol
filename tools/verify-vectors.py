@@ -1,211 +1,132 @@
 #!/usr/bin/env python3
-"""Recompute every MSP v1 test vector from the inputs and compare with the expected values.
+"""Checks every file in vectors/v1/ against the implementation in tools/. MIT.
 
-Standard library only. Run from anywhere:
+    python3 tools/verify-vectors.py              # all files, in parallel
+    python3 tools/verify-vectors.py sas.json     # one or more files by name
 
-    python3 tools/verify-vectors.py            # verifies vectors/v1/*.json
-    python3 tools/verify-vectors.py path/to/v1 # or another directory
-
-Exit code 0 = every check passed; 1 = at least one mismatch. The first address and
-change address in assembly.json need BIP-32 derivation and secp256k1; those two checks
-run only if the optional `embit` package is installed (pip install embit) and are
-reported as SKIPPED otherwise. Everything else — normalization, key stretching, channel
-id, hello commitment and MAC, key-expression sorting, descriptor template, BIP-380
-checksum, descriptor_hash, BSMS Round-2 file, SAS over keys and nonces — is checked with the standard library.
-
-Constructions are implemented literally from the specification text (section numbers
-in comments). If a check fails, either the vector or this script disagrees with the
-spec; read the spec section first.
+Standard library only. Exit code 0 means every check passed. This program shares
+tools/msplib.py and tools/mspsession.py with the generator, so it proves that the
+files match that code and nothing more. The independent evidence is a second
+implementation: see tools/independent-signer/.
 """
-import hashlib, hmac, json, os, re, sys
+import json, os, sys
+from concurrent.futures import ProcessPoolExecutor
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+from msplib import *
+from mspsession import Participant, decode_body, REPLY
+V1 = os.path.join(HERE, "..", "vectors", "v1")
+un = bytes.fromhex
 
-DS = "MSP-V1"
-ALPHA = "23456789abcdefghjkmnpqrstuvwxyz"          # §5.1 unambiguous set, 31 chars
-ITERS = 300000                                      # §5.2
-assert len(ALPHA) == 31
+def refused(f, *a):
+    try: f(*a)
+    except ValueError as e: return str(e)
+    return None
 
-# ---------------------------------------------------------------- §5.1 / §5.2
-def normalize(s):
-    return re.sub(r"[^a-z0-9]", "", s.lower())
+def code(j, ck):
+    ck("alphabet", j["alphabet"] == ALPHA)
+    for g in j["generate"]: ck("generate " + g["code"], make_code(g["participants"], g["random10"]) == g["code"] and normalize_code(g["code"]) == (g["code"], g["participants"]))
+    for x in j["accept"]["inputs"]: ck("normalize " + repr(x), normalize_code(x) == (j["accept"]["code"], j["accept"]["participants"]))
+    for x in j["refuse"]: ck("refuse: " + x["why"], refused(normalize_code, x["input"]) == x["reason"])
+    d = j["derive"]; k, c = derive_code(d["code"])
+    ck("salt", sha256(b"MSP-V1-KDF-SALT").hex() == d["salt_v1"]); ck("K_code", k.hex() == d["K_code"]); ck("channel_id", c.hex() == d["channel_id"])
 
-def derive(code):
-    salt = hashlib.sha256(f"{DS}-KDF-SALT".encode()).digest()
-    k = hashlib.pbkdf2_hmac("sha512", code.encode(), salt, ITERS, 32)
-    ch = hashlib.sha256(f"{DS}-CHANNEL".encode() + k).digest()
-    return salt, k, ch
+def hello(j, ck):
+    kc, pk, r = un(j["K_code"]), un(j["pk"]), un(j["r"]); h = make_hello(kc, pk, commit(pk, r))
+    ck("commitment", commit(pk, r).hex() == j["cm"]); ck("hello bytes", h.hex() == j["hello"] == j["mac_input"] + j["mac"] and len(h) == 109)
+    ck("parses", parse_hello(kc, h) == (pk, un(j["cm"]), 0))
+    ck("reply requested", parse_hello(kc, un(j["reply_requested"])) == (pk, un(j["cm"]), REPLY) and make_hello(kc, pk, un(j["cm"]), caps=REPLY).hex() == j["reply_requested"])
+    ck("unknown capability bits accepted", isinstance(parse_hello(kc, un(j["accept_unknown_capability_bits"])), tuple))
+    for x in j["ignore"]: ck("ignore: " + x["why"], parse_hello(kc, un(x["hello"])) == x["result"])
 
-# ---------------------------------------------------------------- §5.3
-def commit(pk, r):
-    return hashlib.sha256(f"{DS}-SAS-COMMIT".encode() + pk + r).digest()
+def pair(j, ck):
+    kc, ch, a, b = un(j["K_code"]), un(j["channel_id"]), j["a"], j["b"]
+    ck("public keys", all(x25519_pub(un(x["sk"])).hex() == x["pk"] for x in (a, b)))
+    for x, y in ((a, b), (b, a)):
+        z = x25519(un(x["sk"]), un(y["pk"])); ck("shared secret", z.hex() == j["shared_secret"])
+        ck("K_AB", pair_key(kc, ch, un(x["pk"]), un(y["pk"]), z).hex() == j["K_AB"])
+    ck("info", j["info"] == (b"MSP-V1-PAIR" + ch + b"".join(sorted((un(a["pk"]), un(b["pk"]))))).hex())
+    for u in j["refuse_all_zero_shared_secret"]: ck("all-zero " + u[:8], x25519(un(a["sk"]), un(u)) == bytes(32))
 
-def hello_mac(k_code, pk, cm, v, caps, kdf):
-    mi = b"MSP-HELLO" + bytes([v]) + caps.to_bytes(2, "big") + bytes([kdf]) + pk + cm
-    return mi, hmac.new(k_code, mi, "sha256").digest()
+def envelope(j, ck):
+    K, ch, pk = un(j["K_AB"]), un(j["channel_id"]), dict(a=un(j["a"]), b=un(j["b"]))
+    for m in j["mids"]: ck("mid", mid(ch, pk[m["sender"]], m["type"], m["round"]).hex() == m["mid"])
+    for x in j["seal"]:
+        f, t = pk[x["sender"]], pk["b" if x["sender"] == "a" else "a"]; re_ = x["re"] and un(x["re"])
+        e = parse_envelope(un(x["envelope"]))
+        ck(x["name"] + ": nonce", nonce(f, t, x["ctr"]).hex() == x["nonce"]); ck(x["name"] + ": AAD", cbor({k: v for k, v in e.items() if k != 9}).hex() == x["aad"])
+        ck(x["name"] + ": seal", seal(K, ch, f, t, x["type"], x["ctr"], un(x["plaintext"]), re_).hex() == x["envelope"])
+        ck(x["name"] + ": open", open_envelope(K, f, t, e) == un(x["plaintext"]))
+    ids = {key_id(v): v for v in pk.values()}
+    for x in j["drop"]:
+        e = parse_envelope(un(x["envelope"]))
+        ck("drop: " + x["why"], (e is None) if x["stage"] == "structure" else (e is not None and open_envelope(K, ids[e[4]], ids[e[5]], e) is None))
+    for x in j["malformed_body"]: ck("body: " + x["why"], refused(uncbor_map, un(x["body"])) is not None)
 
-# ---------------------------------------------------------------- §6.8
-def sas(channel_id, pk_r_pairs):
-    pairs = sorted(pk_r_pairs, key=lambda t: t[0])
-    inp = (f"{DS}-SAS".encode() + channel_id + bytes([len(pairs)])
-           + b"".join(pk + r for pk, r in pairs) + (0).to_bytes(2, "big"))
-    d = hashlib.sha256(inp).digest()
-    n = int.from_bytes(d, "big") % (31 ** 12)                 # whole digest, no bias
-    s = ""
-    for _ in range(12):
-        s = ALPHA[n % 31] + s
-        n //= 31
-    s = s.upper()
-    return inp, d, f"{s[0:4]}-{s[4:8]}-{s[8:12]}"
+def sas_(j, ck):
+    for c in j["cases"]:
+        ps = [(un(p["pk"]), un(p["r"])) for p in c["participants"]]; n = len(ps)
+        ck(f"commitments, n={n}", all(commit(p, r).hex() == x["cm"] for (p, r), x in zip(ps, c["participants"])))
+        for order in (ps, ps[::-1]):
+            pre, d, s = sas(un(j["channel_id"]), order); ck(f"SAS, n={n}", d.hex() == c["preimage_sha256"] and s == c["sas"] and c.get("preimage", pre.hex()) == pre.hex())
 
-# ---------------------------------------------------------------- BIP-380 checksum
-_INPUT = "0123456789()[],'/*abcdefgh@:$%{}IJKLMNOPQRSTUVWXYZ&+-.;<=>?!^_|~ijklmnopqrstuvwxyzABCDEFGH`#\"\\ "
-_CHK = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+def assembly(j, ck):
+    for w in j["assemble"]:
+        ks = [normalize_key(k)["text"] for k in w["keys_as_exported"]]; ck(w["name"] + ": keys", ks == w["keys_canonical"])
+        x = Wallet(w["m"], w["script_type"], ks[::-1], w["network"]); pol, pk = x.policy()
+        for a, b in (("descriptor", x.descriptor), ("descriptor_hash", x.hash.hex()), ("first_address", x.address(0, 0)), ("first_change_address", x.address(1, 0)),
+                     ("address_0_7", x.address(0, 7)), ("bip388_policy", pol), ("bip388_keys", pk), ("bsms_round2", x.bsms())): ck(w["name"] + ": " + a, w[a] == b)
+    a = j["import_accept"]
+    for x in a["inputs"]: ck("import: " + x["why"], import_wallet(x["texts"], a["network"]).hash.hex() == a["descriptor_hash"])
+    o = j["import_other_paths"]; ck("import: other paths", import_wallet(o["texts"], o["network"]).descriptor == o["descriptor"])
+    for x in j["import_refuse"]: ck("refuse import: " + x["why"], refused(import_wallet, x["texts"], x["network"]) == x["reason"])
+    p = Participant("37k4-m2xq-tb9" + check_char("37k4m2xqtb9"), bytes(31) + b"\1", bytes(32))
+    for x in j["contribution_refuse"]:
+        p.terms = x["terms"]; ck("refuse contribution: " + x["why"], refused(p._check_key, x["key"]) is not None)
 
-def _polymod(c, val):
-    c0 = c >> 35
-    c = ((c & 0x7ffffffff) << 5) ^ val
-    if c0 & 1: c ^= 0xf5dee51989
-    if c0 & 2: c ^= 0xa9fdca3312
-    if c0 & 4: c ^= 0x1bab10e32d
-    if c0 & 8: c ^= 0x3706b1677a
-    if c0 & 16: c ^= 0x644d626ffd
-    return c
+# ---------------------------------------------------------------- session scripts
+def replay(seat):
+    """Feeds a script to a fresh participant. Returns None, or a description of the first difference."""
+    v = seat["private"]
+    p = Participant(v["code"], un(v["sk"]), un(v["r"]), v["initiator"], [import_wallet(w["descriptor"], w["network"]) for w in v["wallets"]])
+    if p.pk.hex() != v["pk"]: return "public key"
+    shown = None
+    for i, s in enumerate(seat["steps"]):
+        op = s["do"]
+        if op == "recv": out = p.recv(un(s["msg"]))
+        elif op == "tick": out = p.tick(s["seconds"])
+        elif op == "open_setup": t = s["terms"]; out = p.open_setup(t["m"], t["script_type"], t["network"], t["account"], s.get("note"))
+        elif op == "contribute": out = p.contribute(s["key"], s["bridged"])
+        elif op == "request": out = p.request(un(s["psbt"]), import_wallet(s["wallet"], s["network"]), s.get("note"))
+        elif op == "decline": out = p.decline(*([s["reason"]] if "reason" in s else []))
+        elif op == "approve": out = p.approve(un(s["psbt"]))
+        else: out = getattr(p, op)()
+        if [[t, b.hex()] for t, b in out] != s.get("send", []): return f"step {i} ({op}): sent something else"
+        if "sas" in s and p.sas != s["sas"]: return f"step {i}: SAS"
+        if "outcome" in s: shown = s["outcome"]
+        if p.outcome != shown: return f"step {i} ({op}): outcome {p.outcome}, expected {shown}"
+    return None if p.outcome == seat["outcome"] else "final outcome"
 
-def descriptor_checksum(s):
-    c, cls, cnt = 1, 0, 0
-    for ch in s:
-        pos = _INPUT.find(ch)
-        if pos < 0:
-            raise ValueError(f"character not allowed in descriptor: {ch!r}")
-        c = _polymod(c, pos & 31)
-        cls = cls * 3 + (pos >> 5)
-        cnt += 1
-        if cnt == 3:
-            c = _polymod(c, cls); cls = 0; cnt = 0
-    if cnt > 0:
-        c = _polymod(c, cls)
-    for _ in range(8):
-        c = _polymod(c, 0)
-    c ^= 1
-    return "".join(_CHK[(c >> (5 * (7 - j))) & 31] for j in range(8))
+def sessions(j, ck):
+    for s in j["sessions"]:
+        for seat in s["participants"]:
+            bad = replay(seat); ck(f"{s['name']} / {seat['name']} ({len(seat['steps'])} steps)", bad is None, bad)
 
-# ---------------------------------------------------------------- reporting
-results = []
-def check(name, got, want):
-    ok = got == want
-    results.append((name, ok))
-    flag = "PASS" if ok else "FAIL"
-    print(f"{flag}  {name}")
-    if not ok:
-        print(f"      expected: {want}")
-        print(f"      got:      {got}")
-    return ok
+def refusals(j, ck):
+    for c in j["cases"]: bad = replay(c); ck(c["name"], bad is None, bad)
 
-def skip(name, why):
-    results.append((name, None))
-    print(f"SKIP  {name} — {why}")
+HANDLERS = {"code.json": code, "hello.json": hello, "pair.json": pair, "envelope.json": envelope, "sas.json": sas_, "assembly.json": assembly, "sessions.json": sessions, "refusals.json": refusals}
 
-H = lambda b: b.hex()
-
-# ---------------------------------------------------------------- vectors
-def verify_derivation(v):
-    codes = {normalize(x) for x in v["inputs"]["code_as_typed"]}
-    check("derivation: every spelling normalizes to the same code", codes, {v["expect"]["code"]})
-    salt, k, ch = derive(v["expect"]["code"])
-    check("derivation: salt_v1", H(salt), v["expect"]["salt_v1"])
-    check("derivation: iterations", ITERS, v["expect"]["iterations"])
-    check("derivation: K_code", H(k), v["expect"]["K_code"])
-    check("derivation: channel_id", H(ch), v["expect"]["channel_id"])
-    for r in v.get("refusals", []):
-        n = normalize(r["code_as_typed"])
-        check(f"derivation refusal: {r['code_as_typed']!r} normalizes to {r['normalized']!r}", n, r["normalized"])
-        check(f"derivation refusal: {r['code_as_typed']!r} is too short", len(n) < 10, r["expect"] == "REJECT_TOO_SHORT")
-
-def verify_hello(v):
-    i, e = v["inputs"], v["expect"]
-    pk, r = bytes.fromhex(i["pk"]), bytes.fromhex(i["r"])
-    cm = commit(pk, r)
-    check("hello: commitment cm = SHA-256(domain || pk || r)", H(cm), e["cm"])
-    mi, mac = hello_mac(bytes.fromhex(i["K_code"]), pk, cm, i["v"], i["caps"], i["kdf"])
-    check("hello: mac_input bytes", H(mi), e["mac_input"])
-    check("hello: mac_input length is 77", len(mi), e["mac_input_len"])
-    check("hello: mac", H(mac), e["mac"])
-    check("hello: wire bytes = mac_input || mac", H(mi + mac), e["hello"])
-    check("hello: wire length is 109", len(mi + mac), e["hello_len"])
-
-def verify_sas(v):
-    i, e = v["inputs"], v["expect"]
-    pairs = []
-    for p in i["participants"]:
-        pk, r = bytes.fromhex(p["pk"]), bytes.fromhex(p["r"])
-        check(f"sas: nonce opens commitment for pk {p['pk'][:8]}…", H(commit(pk, r)), p["cm"])
-        pairs.append((pk, r))
-    inp, d, s = sas(bytes.fromhex(i["channel_id"]), pairs)
-    check("sas: preimage", H(inp), e["sas_input_preimage"])
-    check("sas: sas_input digest", H(d), e["sas_input"])
-    check("sas: rendered string", s, e["SAS"])
-    _, _, ch = derive(i["code"])
-    check("sas: channel_id matches the code", H(ch), i["channel_id"])
-
-def verify_assembly(v):
-    i, m, e = v["inputs"], v["intermediate"], v["expect"]
-    body = i["session_init_body"]
-    mm, n, script_type, template, network = body["1"], body["2"], body["3"], body["4"], body["5"]
-    keys = [k["key"] for k in i["key_contributions"]]
-    check("assembly: n key contributions", len(keys), n)
-    check("assembly: key expressions as received", keys, m["key_expressions_as_received"])
-    srt = sorted(keys)                                                   # §6.6a step 2: bytewise
-    check("assembly: sorted key expressions", srt, m["key_expressions_sorted"])
-    # §6.6 derivation_template restriction (2026-11-05): m/48'/C'/A'/S'
-    mt = re.fullmatch(r"m/48'/([01])'/(0|[1-9][0-9]*)'/([12])'", template)
-    check("assembly: derivation_template is a BIP-48 form", bool(mt), True)
-    if mt:
-        check("assembly: template coin agrees with network", int(mt.group(1)), network)
-        check("assembly: template script agrees with script_type", {0: 2, 2: 1}.get(script_type), int(mt.group(3)))
-    inner = f"sortedmulti({mm}," + ",".join(k + "/**" for k in srt) + ")"
-    if script_type == 0:
-        tmpl = f"wsh({inner})"
-    elif script_type == 2:
-        tmpl = f"sh(wsh({inner}))"
-    else:
-        check("assembly: script_type is supported in v0.1", script_type, "0 or 2"); return
-    check("assembly: descriptor template without checksum", tmpl, m["descriptor_template_no_checksum"])
-    full = tmpl + "#" + descriptor_checksum(tmpl)                          # §6.6a step 4
-    check("assembly: descriptor template with BIP-380 checksum", full, e["descriptor_template"])
-    check("assembly: descriptor_hash", H(hashlib.sha256(full.encode("ascii")).digest()), e["descriptor_hash"])
-    r2 = "BSMS 1.0\n" + full + "\n/0/*,/1/*\n" + e["first_address"] + "\n"  # §6.6a step 7
-    check("assembly: BSMS Round-2 file", r2, e["bsms_round2_file"])
-    try:
-        from embit.descriptor import Descriptor
-        from embit.networks import NETWORKS
-        net = NETWORKS["main" if network == 0 else "test"]
-        # BSMS "/**" means "/0/*" for receive and "/1/*" for change (§6.6a step 6); expand before parsing.
-        recv = Descriptor.from_string(tmpl.replace("/**", "/0/*"))
-        chg = Descriptor.from_string(tmpl.replace("/**", "/1/*"))
-        check("assembly: first address (embit)", recv.derive(0).address(net), e["first_address"])
-        check("assembly: first change address (embit)", chg.derive(0).address(net), e["first_change_address"])
-    except ImportError:
-        skip("assembly: first address and change address", "install embit to check (pip install embit)")
-
-HANDLERS = {"derivation": verify_derivation, "hello": verify_hello, "sas": verify_sas, "assembly": verify_assembly}
-
-def main():
-    here = os.path.dirname(os.path.abspath(__file__))
-    vdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "vectors", "v1")
-    files = sorted(f for f in os.listdir(vdir) if f.endswith(".json"))
-    if not files:
-        print(f"no vector files in {vdir}"); sys.exit(1)
-    for f in files:
-        v = json.load(open(os.path.join(vdir, f), encoding="utf-8"))
-        print(f"\n== {f}  (§{v.get('section')}, {v.get('name')})")
-        h = HANDLERS.get(f[:-5])
-        if h is None:
-            skip(f, "no verifier for this file yet"); continue
-        h(v)
-    passed = sum(1 for _, ok in results if ok is True)
-    failed = sum(1 for _, ok in results if ok is False)
-    skipped = sum(1 for _, ok in results if ok is None)
-    print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
-    sys.exit(1 if failed else 0)
+def run(name):
+    j = json.load(open(os.path.join(V1, name), encoding="utf-8")); res = []
+    HANDLERS[name](j, lambda what, ok, why=None: res.append((bool(ok), what, why)))
+    return name, res
 
 if __name__ == "__main__":
-    main()
+    names = sys.argv[1:] or sorted(HANDLERS); total = bad = 0
+    for f in sorted(set(os.listdir(V1)) - set(HANDLERS)): print("FAIL  no check for", f); bad += 1
+    with ProcessPoolExecutor() as ex:
+        for name, res in ex.map(run, names):
+            print(f"{name}: {sum(ok for ok, _, _ in res)} of {len(res)} passed"); total += len(res)
+            for ok, what, why in res:
+                if not ok: bad += 1; print("  FAIL ", what, why or "")
+    print(f"\n{total} checks, {bad} failed"); sys.exit(1 if bad else 0)
