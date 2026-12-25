@@ -1,7 +1,7 @@
 'use strict';
 // SPDX-License-Identifier: MIT
 // One participant's side of a session: the state machine of §5.3, §6 and §8 of
-// MSP v0.1-draft.3 (revised). It does no input or output. Every call returns what
+// MSP v0.1-draft.4 (revised). It does no input or output. Every call returns what
 // the caller has to do:
 //   { send: [[to, bytes]], sas?, outcome?, events: [...] }
 // where `to` is '*' for the whole channel or a member's public key in hex.
@@ -27,16 +27,20 @@ const MAX_MESSAGE = 262144;                  // §7.1
 const ROLL = 10, GAP = 60, GAP_CALL = 5;     // §5.3, §6.5
 const WAITING = 24 * 3600, IDLE = 30 * 60, TOTAL = 120 * 60, AFTERGLOW = 120; // §8.2
 const TOTAL_REQUESTER = 115 * 60;            // §8.2: its result still reaches signers who wait for it
-const IDLE_ASKING = 25 * 60, TOTAL_ASKING = 110 * 60; // §8.2: a signer with an unanswered request stops first
+const IDLE_ASKING = 25 * 60, TOTAL_ASKING = 110 * 60, LAST_REQUEST = 90 * 60; // §8.2: a signer with an unanswered request stops first
 const WRONG_ENTRIES = 3;                     // §6.8
 
 class Session {
   // code: any spelling; sk, r: 32 random bytes each; initiator: did this client
   // generate the code, or does its user say that they started the session (§6.8);
+  // built: this client made the code from a secret and a number in order to join (§5.1a), which makes nobody the initiator;
   // wallets: result of W.importWallet for each wallet held.
-  constructor({ code, sk = C.random(32), r = C.random(32), initiator = false, wallets = [] }) {
+  constructor({ code, sk = C.random(32), r = C.random(32), initiator = false, built = false, wallets = [] }) {
     const parsed = Code.parse(code);
     this.n = parsed.participants;
+    this.supplied = parsed.secret !== undefined;                                    // §5.1a
+    this.easyCode = this.supplied && Code.easyToGuess(parsed.secret);
+    this.built = built;
     Object.assign(this, C.deriveFromCode(parsed.code));
     this.sk = Buffer.from(sk);
     this.r = Buffer.from(r);
@@ -79,14 +83,26 @@ class Session {
   memberSet() { return [this.pk, ...this.members().map((p) => p.pk)].map((b) => b.toString('hex')).sort().join(','); }
 
   // -------------------------------------------------------------- inputs from the transport
+  // §5.1a: call this before connecting, because joining already gives the relay the channel_id. An 'easy_to_guess' event is a
+  // warning with a choice to leave; 'made_by_a_person' is only a notice. joined() refuses a supplied code without this call.
+  prepare() {
+    return this.run(() => {
+      this.need(this.state === 'NEW', 'already joined');
+      this.prepared = true;
+      if (this.easyCode) this.event('easy_to_guess', 'someone could guess this code, and then only the comparison of the string protects this session; you can still leave, and a generated code is better');
+      else if (this.supplied && !this.initiator) this.event('made_by_a_person', 'a person made this code up, and no program can tell how hard it is to guess');
+    });
+  }
   joined() {
     return this.run(() => {
       this.need(this.state === 'NEW', 'already joined');
+      this.need(this.prepared || !this.supplied, 'call prepare() before connecting');
       this.state = 'WAITING';
       this.joinedAt = this.now = 0;
       this.broadcast(this.rollCall);         // a request only; it opens nothing (§5.3)
       // §6.8: the waiting screen has to say this.
       this.event('waiting_screen', 'if the others are already comparing a string, someone has taken your seat: everyone chooses "does not match"');
+      if (this.built) this.event('code_may_differ', 'if nobody arrives, the secret or the number of people may differ from what the others typed');
     });
   }
   // §8.3: the connection was made again and the state is intact.
@@ -447,8 +463,8 @@ class Session {
   request(psbt, descriptor, network, note) {
     return this.run(() => {
       this.need(this.state === 'VERIFIED' && this.initiator, 'only a verified initiator opens');
-      // After 110 minutes no signer may answer any more (§8.2), so this client does not ask.
-      this.need(this.now < this.frozenAt + TOTAL_ASKING, 'too late in this session to ask');
+      // No request later than 90 minutes after the freeze (§8.2).
+      this.need(this.now <= this.frozenAt + LAST_REQUEST, 'too late in this session to ask');
       const wallet = this.wallets.find((w) => w.descriptor === descriptor && w.network === network);
       this.need(wallet, 'not a wallet of this participant');
       // Its own request has to pass the checks; part of a key's signatures goes first (§6.7 f).

@@ -1,6 +1,6 @@
-# Multisig Session Protocol (MSP): the explainer
+# Multisig Session Protocol: the explainer
 
-*For `v0.1-draft.3`, 2026-12-25. Rewritten for this draft. The previous explainer, which followed the design through its earlier versions, is in the repository's history at `v0.1-draft.2`.*
+*For `v0.1-draft.4`, 2026-12-25. Rewritten for draft.3 and kept up to date. The previous explainer, which followed the design through its earlier versions, is in the repository's history at `v0.1-draft.2`.*
 
 This companion to `msp-spec-v0.1-draft.md` gives the reason behind each decision. It is for a capable programmer who is not a cryptographer. Section numbers match the specification. Where the two disagree, the specification wins and the explainer has a bug.
 
@@ -8,13 +8,13 @@ This companion to `msp-spec-v0.1-draft.md` gives the reason behind each decision
 
 ## §1. Why the protocol is this shape
 
-**MSP defines sessions, messages, and transports, and no payload format.** Wallets already have a format for keys and descriptors and a format for transactions that collect signatures. A new one would have to be implemented beside the old ones for no gain. MSP is the envelope and the meeting. The letters inside are standard.
+**The protocol defines sessions, messages, and transports, and no payload format.** Wallets already have a format for keys and descriptors and a format for transactions that collect signatures. A new one would have to be implemented beside the old ones for no gain. The protocol is the envelope and the meeting. The letters inside are standard.
 
 **One profile covers 2 to 15 people.** Earlier drafts allowed two. That served almost nobody: most people who need multisig want 2-of-3 or 3-of-5, and a two-person protocol makes them run several sessions and trust whoever carries keys from one to the next. The alternative was to publish a two-person version now and a group version later. The design had to change either way, because the group version needs to know how many people to expect before anyone reveals anything. Doing it once means one break in compatibility and one question for a reviewer.
 
 The case against is real. A group protocol that nobody outside has reviewed is a larger claim than a two-person one. That is why review is a condition of the freeze, and why implementations are asked to stay on test networks until it happens. The security argument (§6.8 below) gives a bound that does not grow with the number of people, so the group form adds complexity to the membership rules, not a weaker string.
 
-**Everyone is online at once.** This is the most limiting choice in the document. Four people in four time zones will feel it. The reason is that the one check that catches an intruder needs live voices. A version for people who are never online together has to replace that check with something else, and A.1 and A.6 show how much is still unsettled there.
+**Everyone is online at once.** This is the most limiting choice in the document. Four people in four time zones will feel it. The reason is that the one check that catches an intruder needs everyone to answer while the session is open. Voice messages will do, so nobody has to be on a call, but the answers have to come within the session. A version for people who are never online together has to replace that check with something else, and A.1 and A.6 show how much is still unsettled there.
 
 **Some things are named and left out.** Several people proposing terms, one person holding several keys, Taproot multisig, and post-quantum keys each get a sentence and a reserved number. An extension that is named and deferred is extended the same way by everyone. One that is not mentioned gets two incompatible inventions.
 
@@ -50,7 +50,7 @@ Someone still has to be the initiator, and both sides have to agree who. The per
 
 **The promises are made to each person separately.** An early draft said that an aborted session leaves no signature. That is false: once your program has handed over a signed transaction, no later message recalls it. So the specification says what you, on your own, can rely on. You never end up with a wrong wallet. You never release a signature you did not approve. And if a signature may have left, your program says so, even if the session then died.
 
-**One person in two seats is not detectable.** Keys and connections do not prove different people. If one of your three friends secretly takes two seats of a 2-of-3, that friend controls the wallet. Counting voices is the defense, and it is a human one. The specification says this rather than implying that the mathematics covers it.
+**One person in two seats is not detectable.** Keys and connections do not prove different people. If one of your three friends secretly takes two seats of a 2-of-3, that friend controls the wallet. Counting the people who answer is the defense, and it is a human one. The specification says this rather than implying that the mathematics covers it.
 
 **§4.3 lists what you still trust, and implementations must publish it.** The entry people miss is the first. If the same operator serves the page and runs the relay, that operator can serve a page that lies. "The relay cannot read your session" is true and does not help. The remedy is a published build that others can check, or your own server.
 
@@ -60,13 +60,21 @@ Someone still has to be the initiator, and both sides have to agree who. The per
 
 ### §5.1 The code
 
-A code has twelve characters: one for the number of people, ten random ones, and one that checks the other eleven.
+A code that the program makes, which is the kind to use, has twelve characters: one for the number of people, ten random ones, and one that checks the other eleven.
 
 **Why put the number of people in the code?** Everything depends on each program knowing how many people to expect *before* it reveals its secret nonce. The number cannot come from the relay, which is the adversary. It cannot come from the initiator's first message, which arrives after the reveal. Two programs that disagree about the number derive different rooms and never meet. The code is the one thing everyone already has and nobody else can edit.
 
 **Why the check character?** One wrong character means a different room. The person waits, nobody comes, and nothing says why. The check character catches every single mistake and every swap of two characters before anyone waits. It gives an attacker nothing, because it is computed from the rest.
 
-**Why can't people choose their own code?** Because whoever runs the relay can test guesses at leisure, and people choose guessable things. A strength meter does not fix this. The estimate is unreliable, the warning is easily dismissed, and the cost falls on every other person in the session, who never saw the warning. Generated codes have 49.5 random bits. If the join is ever replaced by one that allows only online guesses (A.2), short memorable codes become safe, and this decision should be reversed.
+**Can people make up their own code?** Yes, and the program will advise against it. Some people have good reason not to trust a program's random numbers, and some want to agree on a code face to face before anyone touches a phone. A wallet that accepts dice rolls respects the same wish. The person supplies the secret, and the program adds the number of people and the check, so the rest of the protocol notices nothing. (Draft.3 refused such codes. That was overruled before it was published.)
+
+**What goes wrong when a code is guessed?** Whoever runs the relay can test guesses at leisure, and one list of likely codes works against every session for good. With `bitcoin2024` they are in the room as soon as you are. They still cannot get past the 12 digits: if they sit between you, the digits differ. But a random code and the digits are two locks, and a guessed code leaves one. If your group then skips the digits, or shrugs at a mismatch, nothing else stands between a stranger and your wallet's keys. The stranger may also simply take a seat, and then the digits *do* match. Only counting voices shows that.
+
+**Why does the warning treat everything as weak until it is long?** Because no program can tell that a secret is strong. A list of common passwords misses the next slogan, the name in another language, and the clever `b1tc01n2024`. So the test asks a simpler question: is there enough here that it *could* be strong? It counts characters, skips repeats and runs like 1234, and wants about 34, or 20 digits. It will nag someone with a good short random secret. That person loses one press of a button. It will also pass a long quotation, so it never says that a secret is good.
+
+**Why do the people who join see the warning too?** They did not pick the code, and they carry the same risk. The person who picked it is the one most likely to dismiss the warning.
+
+If the join is ever replaced by one that allows only online guesses (A.2), short memorable codes become safe, and most of this can go.
 
 **Why this alphabet?** It leaves out 0, 1, i, l, and o. A wrong look-alike is reported and not silently corrected, because a silent correction leads to the wrong room.
 
@@ -128,7 +136,7 @@ The code goes over a channel you trust, never inside a link. Links are fetched b
 
 ### §6.2 and §6.3 Types and encoding
 
-A reserved type ends the session, because no honest program sends one. Private types are for experiments and are ignored by programs that do not know them. An application can carry its own features there, and may not claim that MSP protects them.
+A reserved type ends the session, because no honest program sends one. Private types are for experiments and are ignored by programs that do not know them. An application can carry its own features there, and may not claim that the protocol protects them.
 
 Decoding is strict because two programs that read the same bytes differently can be played against each other. A body that breaks the rules came from an authenticated participant, so it is never line noise, and it ends the session.
 
@@ -148,7 +156,7 @@ Counters rise by one. A skipped number means that something was lost. Earlier dr
 
 **The confirmation carries the network** because testnet and signet wallets with the same keys look identical, down to the address. Without this field an initiator could tell two people different networks and nobody would know.
 
-**The pre-funding checkpoint is about your own computer.** All the programs may agree and yours may still be lying to you. So you register the wallet on your signing device, see your own key on its screen, and read the whole first address aloud. An attacker can make an address whose beginning and end match, so the middle counts. Someone with no device that shows addresses gets the honest label *software-only*.
+**The pre-funding checkpoint is about your own computer.** All the programs may agree and yours may still be lying to you. So you register the wallet on your signing device, see your own key on its screen, and compare the whole first address with the others. An attacker can make an address whose beginning and end match, so the middle counts. Someone with no device that shows addresses gets the honest label *software-only*.
 
 **The test spend** proves something no protocol message can: that each key can sign, and that the wallet file works in other software.
 
@@ -174,7 +182,7 @@ Import is more generous than creation. A wallet made elsewhere may have unusual 
 
 ### §6.8 The twelve digits
 
-**What it is.** After the freeze each program reveals the random nonce it had committed to, and computes a number from everyone's keys and nonces. The starter reads it aloud. Everyone else types what they hear. If nobody sits in the middle, the numbers are the same.
+**What it is.** After the freeze each program reveals the random nonce it had committed to, and computes a number from everyone's keys and nonces. The starter gives it to the others, aloud or in a message. Everyone else types it. If nobody sits in the middle, the numbers are the same.
 
 **Why it works.** Someone in the middle has to run two sessions, one toward each side, with different keys in each. The numbers come out different unless the attacker is lucky. It cannot improve its luck by computing. Everything it can choose was fixed before your program revealed your nonce, and your nonce is random and goes into the number. So its odds are one in 10^12 for each session it can get into.
 
@@ -184,17 +192,19 @@ Import is more generous than creation. A wallet made elsewhere may have unusual 
 
 **Why digits?** The earlier draft used twelve mixed letters and digits, about 59 bits. On a phone line, b, d, e, g, p, t, v, and z sound alike. Many people do not say Latin letters easily. Everyone can say numbers. Twelve digits give up some strength that the design does not need, because the attack is one guess per session and not a search. ZRTP and Bluetooth get by with about six digits' worth. Twelve is conservative, and the length is one of the questions for a reviewer.
 
-**Why must the listeners type?** Because people press "it matches" without looking. Studies of comparison screens have found that a large share of people accept a string that does not match. A program that shows you nothing until you have typed what you heard cannot be satisfied by a glance. The person who reads aloud cannot be made to check in this way, which is why everyone also says aloud whether it matched.
+**Why must the listeners type?** Because people press "it matches" without looking. Studies of comparison screens have found that a large share of people accept a string that does not match. A program that shows you nothing until you have typed what you were given cannot be satisfied by a glance. The starter cannot be made to check in this way, which is why everyone also answers whether it matched.
 
-**Why must every pair of people speak?** Suppose the starter phones each friend in turn, reads the number, and tells each one that the others matched. Now each friend trusts the starter about who the others are. The purpose of the protocol is to remove that. One call with everyone satisfies the rule without anyone thinking about it. For three people who cannot manage that, one more call between the other two is enough.
+**Must it be a phone call?** No. What matters is that you can tell who is answering. In the same room, on a call, by voice message, or in a chat where you have verified each other, you can. In a text message or an email you cannot, because a familiar number or address is easy to forge. A chat is the weakest of the allowed ways: whoever holds a friend's unlocked phone can answer as that friend. In a message, each person sends the digits back, because "it matches" could be an old message and the digits cannot. A group that may be watched should use an encrypted app, because an ordinary call leaves a record of who spoke with whom. That protects the group's privacy. The check works either way.
 
-**Why count voices?** The string shows that nobody is *between* you. It does not show that nobody is *among* you. A stranger who used a stolen code to take an empty seat sees the same number as everyone else. "3 people, you included. You should hear 2 others" catches it. If the stranger took the seat of a friend who is on the call, the count is right, but that friend's program is still waiting or shows something else. So the rule is that nobody confirms while anyone is still waiting.
+**Why must every pair of people be in touch?** Suppose the starter contacts each friend in turn, gives the number, and tells each one that the others matched. Now each friend trusts the starter about who the others are. The purpose of the protocol is to remove that. One call or one group chat with everyone satisfies the rule without anyone thinking about it. For three people who cannot manage that, one more conversation between the other two is enough.
+
+**Why count people?** The string shows that nobody is *between* you. It does not show that nobody is *among* you. A stranger who used a stolen code to take an empty seat sees the same number as everyone else. "3 people, you included. You should hear from 2 others" catches it. If the stranger took the seat of a friend who is in the conversation, the count is right, but that friend's program is still waiting or shows something else. So the rule is that nobody confirms while anyone is still waiting.
 
 **Why is a stall treated with suspicion?** An attacker can work out that the numbers will differ before it lets you see yours, and then go quiet. What you see looks like a bad connection. If you type the same code again, you give it another try. So a session that dies at that point says that it may have been interference and asks for a new code sent another way.
 
 **Why is the wallet not part of the number?** The keys arrive after the nonces are out. Anything an attacker can still influence at that point would let it search again. Once the number has shown that the keys between people are right, those keys protect everything that follows.
 
-**Why can "does not match" be pressed at any time?** Because a friend may speak up late. The way to stop should never have disappeared by the time someone needs it.
+**Why does "does not match" stay after everyone has matched?** Because a friend may speak up late. Before there are digits it is not offered, because there is nothing to match. The waiting screen asks a different question instead: have the others started without you? The way to stop should never have disappeared by the time someone needs it.
 
 ### §6.9 Errors
 
@@ -202,7 +212,7 @@ Before the comparison nothing explains itself to a peer, since the peer may be a
 
 ### §6.10 Blockchain Commons
 
-MSP pairs requests with answers the way BCR-2024-004 does, and a table maps one to the other. It does not adopt the Envelope and GSTP formats, because no implementation of them runs in a browser and because they seal to long-term keys. The mapping leaves room to carry them later.
+The protocol pairs requests with answers the way BCR-2024-004 does, and a table maps one to the other. It does not adopt the Envelope and GSTP formats, because no implementation of them runs in a browser and because they seal to long-term keys. The mapping leaves room to carry them later.
 
 ---
 
@@ -210,7 +220,7 @@ MSP pairs requests with answers the way BCR-2024-004 does, and a table maps one 
 
 **The relay's job got smaller.** It takes a room name, forwards messages to the others in the room, and forgets them. It does not announce arrivals or departures, because a program could not believe it. A relay that stores nothing has nothing to hand over. The limits it enforces keep strangers from crowding out friends. No security rests on them.
 
-**Nostr is outlined, not specified.** Two rules matter. MSP's own encryption runs inside the event, because Nostr's NIP-44 uses permanent identity keys and gives up forward secrecy. And only event kinds that relays do not store are used until there is a ratchet (A.4), because stored messages can be opened by anyone who later gets the session's keys.
+**Nostr is outlined, not specified.** Two rules matter. The protocol's own encryption runs inside the event, because Nostr's NIP-44 uses permanent identity keys and gives up forward secrecy. And only event kinds that relays do not store are used until there is a ratchet (A.4), because stored messages can be opened by anyone who later gets the session's keys.
 
 **The QR bridge is a typist.** It carries bytes between a device and the session and vouches only for having copied them. The proof is on the device's own screen.
 
@@ -254,7 +264,7 @@ Both programs share an author, so agreement between them is weaker evidence than
 
 ## §13. Freeze and claims
 
-"Reference implementation" is a claim that others rely on, so it has a definition: the design has been reviewed by a cryptographer and the findings resolved, two people's independent programs work together, and ninety days pass without a change. Until then "implements MSP v0.1-draft.3" is the most anyone may say, if it is true. It is not yet true of Keylay, and §14 lists every difference.
+"Reference implementation" is a claim that others rely on, so it has a definition: the design has been reviewed by a cryptographer and the findings resolved, two people's independent programs work together, and ninety days pass without a change. Until then "implements the Multisig Session Protocol, v0.1-draft.4" is the most anyone may say, if it is true. It is not yet true of Keylay, and §14 lists every difference.
 
 ---
 
@@ -266,7 +276,7 @@ Both programs share an author, so agreement between them is weaker evidence than
 
 **A.4, the ratchet.** When a transport stores messages, one stolen key opens all of them. A ratchet replaces the key after each message and erases the old one. No storing transport ships before it.
 
-**A.5, MLS.** This is the standard for large, long-lived groups. MSP's groups are small and last an hour, and a full MLS implementation would be larger than everything else in the program.
+**A.5, MLS.** This is the standard for large, long-lived groups. Multisig sessions are small and last an hour, and a full MLS implementation would be larger than everything else in the program.
 
 **A.6, evidence without a live comparison.** Each person signs the wallet with the key they contributed, and people later compare a long value that covers the session's keys as well as the wallet. Comparing only the wallet's address would catch a swapped key and would miss someone who only read. The section also says what to do after an intruder is found, in any version: a new code, sent a new way, and *new* account keys, because the old ones let the intruder watch any wallet built from them.
 

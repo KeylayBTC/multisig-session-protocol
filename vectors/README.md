@@ -1,6 +1,6 @@
 # Test vectors
 
-Known-answer tests for MSP v0.1-draft.3. Each file gives inputs, the values in between, and the exact result, so that an implementer can check their bytes before they talk to anyone else's software.
+Known-answer tests for the Multisig Session Protocol, v0.1-draft.4. Each file gives inputs, the values in between, and the exact result, so that an implementer can check their bytes before they talk to anyone else's software.
 
 All byte strings are lowercase hexadecimal. All keys, seeds, and nonces are fixed test values. **Never fund any wallet in these files.**
 
@@ -8,7 +8,7 @@ All byte strings are lowercase hexadecimal. All keys, seeds, and nonces are fixe
 
 | File | Spec | What it covers |
 |---|---|---|
-| `code.json` | §5.1, §5.2 | Generation from a participant count and ten characters; spellings that normalize to one code; inputs to refuse, with the reason; `salt_v1`, `K_code`, `channel_id`. |
+| `code.json` | §5.1, §5.1a, §5.2 | Generation from a participant count and ten characters; spellings that normalize to one code; inputs to refuse, with the reason; `salt_v1`, `K_code`, `channel_id`. Under `supplied`: codes built from a person's secret, secrets to refuse, and secrets that must (`alert`) and must not (`no_alert`) raise the easy-to-guess alert, with the number of characters counted. |
 | `hello.json` | §5.3 | The commitment, the 77 bytes under the MAC, the MAC, the plain hello, the roll call (`reply_requested`), and hellos to ignore. |
 | `pair.json` | §5.4 | X25519, the HKDF `info`, `K_AB`, and the public keys whose output is all zero. |
 | `envelope.json` | §6.1 to §6.4 | `mids`; `seal` (nonce, AAD, and whole envelope for five messages); `drop` (envelopes to ignore, by the stage that catches them: `structure` before decryption, `authentication` at decryption); `malformed_body` (plaintexts that strict decoding refuses). |
@@ -16,6 +16,8 @@ All byte strings are lowercase hexadecimal. All keys, seeds, and nonces are fixe
 | `assembly.json` | §6.6a | Four wallets from keys as devices export them; every form of descriptor to accept on import; ten to refuse; six key contributions to refuse. |
 | `sessions.json` | §5 to §8 | Eleven whole sessions, each from the side of every participant who has a script. |
 | `refusals.json` | §5 to §8 | 83 scripts in which one participant meets a hostile, broken, or unwilling peer. |
+
+A stricter alert than the one in §5.1a is allowed. An implementation that has one passes `alert` in full and may differ on `no_alert` and `counted`.
 
 `reason` strings in `code.json` and `assembly.json` belong to the test tools. An implementation has to refuse the input; it need not use the same word.
 
@@ -75,4 +77,4 @@ The output is the same on every run. Regenerate only when a normative change alt
 
 The generator and the verifier share one model of the protocol (`tools/msplib.py` and `tools/mspsession.py`). When the verifier passes, the files match that model, and nothing more. `tools/independent-signer/` is a second program, written from the specification's text and these files without sight of the model; its README says how it was made and what it does not prove. Neither replaces an implementation by someone else, which §13 requires before the freeze.
 
-Not covered: what a screen must show, limits on roll-call answers, the request size limit (check (g) of §6.7), the relay's own rules, the 24-hour limit, the 90-minute limit on asking for signatures, the voice comparison, and the pre-funding checkpoint. `spec/conformance-suite-spec-v0.1-draft.md` has procedures for those.
+Not covered: what a screen must show, limits on roll-call answers, the request size limit (check (g) of §6.7), the relay's own rules, the 24-hour limit, the 90-minute limit on asking for signatures, the comparison between people, and the pre-funding checkpoint. `spec/conformance-suite-spec-v0.1-draft.md` has procedures for those.

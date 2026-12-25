@@ -1,7 +1,7 @@
 {
  "suite": "msp-v1",
- "draft": "v0.1-draft.3",
- "spec": "5.1, 5.2",
+ "draft": "v0.1-draft.4",
+ "spec": "5.1, 5.1a, 5.2",
  "alphabet": "23456789abcdefghjkmnpqrstuvwxyz",
  "generate": [
   {
@@ -82,6 +82,66 @@
    "why": "count character for 16 participants, valid check character",
    "input": "g7k4m2xqtb9q",
    "reason": "count"
+  },
+  {
+   "why": "a person's secret typed without the rest of the code",
+   "input": "bitcoin2024",
+   "reason": "length"
+  },
+  {
+   "why": "supplied: one character mistyped",
+   "input": "u3rivwrstone88lampn",
+   "reason": "check"
+  },
+  {
+   "why": "supplied: two neighbors swapped",
+   "input": "u3rievrstone88lampn",
+   "reason": "check"
+  },
+  {
+   "why": "supplied: zero typed for the letter o",
+   "input": "u3riverst0ne88lampn",
+   "reason": "check"
+  },
+  {
+   "why": "supplied: check character left off",
+   "input": "u3riverstone88lamp",
+   "reason": "check"
+  },
+  {
+   "why": "supplied: a check character that is never used (o)",
+   "input": "u3riverstone88lampo",
+   "reason": "character"
+  },
+  {
+   "why": "supplied: the count changed from three to four",
+   "input": "u4riverstone88lampn",
+   "reason": "check"
+  },
+  {
+   "why": "supplied: a count character for 16 participants",
+   "input": "ugriverstone88lampg",
+   "reason": "count"
+  },
+  {
+   "why": "supplied: a count character outside the set (1)",
+   "input": "u1riverstone88lampn",
+   "reason": "count"
+  },
+  {
+   "why": "supplied: 31 characters, the last secret character and the check swapped",
+   "input": "u3quietharborlanternsdrift202b4",
+   "reason": "check"
+  },
+  {
+   "why": "supplied: a secret of 9 characters",
+   "input": "u3rivers88xb",
+   "reason": "length"
+  },
+  {
+   "why": "supplied: a secret of 65 characters",
+   "input": "u37kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m7",
+   "reason": "length"
   }
  ],
  "derive": {
@@ -89,5 +149,175 @@
   "salt_v1": "d1db8c9013968b828b2172582e5cf96c76b8ba82ea1e646406c3316f99b717fc",
   "K_code": "b08940145bde4d764631aae6c1a0891f4579e390852f1b44820964015e2ca3e0",
   "channel_id": "8d551155dc69efb9098f6af5b87d10930bf28e205c8170e6c0a4a20cf327eb65"
+ },
+ "supplied": {
+  "make": [
+   {
+    "participants": 3,
+    "typed": "River Stone 88 Lamp",
+    "code": "u3riverstone88lampn",
+    "shown": "u3-riverstone88lamp-n",
+    "easy_to_guess": true
+   },
+   {
+    "participants": 2,
+    "typed": "bitcoin2024",
+    "code": "u2bitcoin2024j",
+    "shown": "u2-bitcoin2024-j",
+    "easy_to_guess": true
+   },
+   {
+    "participants": 5,
+    "typed": "3516 2645 1324 6615 2433 1",
+    "code": "u5351626451324661524331d",
+    "shown": "u5-351626451324661524331-d",
+    "easy_to_guess": false
+   },
+   {
+    "participants": 15,
+    "typed": "0123456789ilo ILO",
+    "code": "uf0123456789iloiloy",
+    "shown": "uf-0123456789iloilo-y",
+    "easy_to_guess": true
+   },
+   {
+    "participants": 4,
+    "typed": "x7kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr8abc",
+    "code": "u4x7kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr8abcf",
+    "shown": "u4-x7kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr8abc-f",
+    "easy_to_guess": true
+   }
+  ],
+  "accept": {
+   "inputs": [
+    "u3riverstone88lampn",
+    "u3-riverstone88lamp-n",
+    "U3-RIVERSTONE88LAMP-N",
+    "U3 River Stone 88 Lamp n\n"
+   ],
+   "code": "u3riverstone88lampn",
+   "participants": 3
+  },
+  "refuse_secret": [
+   {
+    "why": "9 characters",
+    "secret": "rivers88x",
+    "reason": "length"
+   },
+   {
+    "why": "65 characters",
+    "secret": "7kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m9vtr87kq2m",
+    "reason": "length"
+   },
+   {
+    "why": "nothing is left of a secret in Cyrillic",
+    "secret": "река камень лампа",
+    "reason": "length"
+   }
+  ],
+  "derive": {
+   "code": "u3riverstone88lampn",
+   "K_code": "8182917f73da84f43d57fa1172e9af4069113d7493e20727fb35682493876acf",
+   "channel_id": "0b4ae7f6b0d860646917bade0c162389ca2e934d60da65d8425286e7d830a86e"
+  },
+  "alert": [
+   {
+    "why": "the known miss of Keylay's entropy meter",
+    "secret": "bitcoin2024",
+    "counted": 10
+   },
+   {
+    "why": "letters replaced by digits",
+    "secret": "b1tc01n2024",
+    "counted": 10
+   },
+   {
+    "why": "a name and a year",
+    "secret": "satoshinakamoto2009",
+    "counted": 19
+   },
+   {
+    "why": "a passphrase everyone knows",
+    "secret": "correcthorsebatterystaple",
+    "counted": 25
+   },
+   {
+    "why": "one character repeated",
+    "secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "counted": 2
+   },
+   {
+    "why": "a sequence",
+    "secret": "abcdefghijklmnopqrstuvwxyz0123456789",
+    "counted": 4
+   },
+   {
+    "why": "a short string repeated",
+    "secret": "bitcoin2024bitcoin2024bitcoin2024bitcoin2024bitcoin2024",
+    "counted": 12
+   },
+   {
+    "why": "a telephone number and a year",
+    "secret": "4477009001231984",
+    "counted": 14
+   },
+   {
+    "why": "keyboard rows",
+    "secret": "qwertyuiopasdfghjklzxcvbnm",
+    "counted": 24
+   },
+   {
+    "why": "a slogan and a year, in another language",
+    "secret": "zanzendegiazadi1401",
+    "counted": 18
+   },
+   {
+    "why": "33 characters counted",
+    "secret": "dbrfirqdupmmejtpqrvgiidusghjxnqens",
+    "counted": 33
+   },
+   {
+    "why": "runs that overlap",
+    "secret": "abababababab",
+    "counted": 4
+   },
+   {
+    "why": "random but short: the accepted false alarm",
+    "secret": "tk3k7t9xk2r96wf2",
+    "counted": 16
+   },
+   {
+    "why": "19 digits counted",
+    "secret": "0223875542142726912",
+    "counted": 19
+   }
+  ],
+  "no_alert": [
+   {
+    "why": "25 rolls of a die",
+    "secret": "3516264513246615243314562",
+    "counted": 23
+   },
+   {
+    "why": "rolls of a die and a word",
+    "secret": "3516264513246615243314562dice",
+    "counted": 27
+   },
+   {
+    "why": "an uncommon sentence",
+    "secret": "seventeenpurplelanternsdriftoverquietharbors",
+    "counted": 43
+   },
+   {
+    "why": "34 characters counted",
+    "secret": "dbrfirqdupmmejtpqrvgiidusghjxnqensq",
+    "counted": 34
+   },
+   {
+    "why": "20 digits counted",
+    "secret": "02238755421427269120",
+    "counted": 20
+   }
+  ]
  }
 }

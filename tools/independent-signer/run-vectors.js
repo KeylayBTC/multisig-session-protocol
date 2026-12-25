@@ -38,11 +38,24 @@ const files = {
     same('alphabet', Code.SET, v.alphabet);
     for (const g of v.generate) same(`generate ${g.participants}`, Code.generate(g.participants, g.random10), g.code);
     for (const i of v.accept.inputs) check(`accept ${JSON.stringify(i)}`, () => same('parse', Code.parse(i), { code: v.accept.code, participants: v.accept.participants }));
-    for (const r of v.refuse) refuses(`refuse ${r.why}`, () => Code.parse(r.input));
+    const reason = (fn) => { try { fn(); return 'accepted'; } catch (x) { return x.message; } };
+    for (const r of v.refuse) same(`refuse ${r.why}`, reason(() => Code.parse(r.input)), r.reason);
     const d = C.deriveFromCode(v.derive.code);
     same('salt_v1', C.SALT_V1, v.derive.salt_v1);
     same('K_code', d.kCode, v.derive.K_code);
     same('channel_id', d.channelId, v.derive.channel_id);
+    // §5.1a. A made code has to survive its own display, and the alert has to be the same for its maker and for a joiner.
+    const { make, accept, refuse_secret, derive, alert, no_alert } = v.supplied;
+    for (const m of make) {
+      const got = Code.supply(m.typed, m.participants), read = Code.parse(m.shown);
+      same(`make ${m.shown}`, [got.code, Code.display(got.code), got.easy], [m.code, m.shown, m.easy_to_guess]);
+      same(`join ${m.shown}`, [read.code, read.participants, Code.easyToGuess(read.secret)], [m.code, m.participants, m.easy_to_guess]);
+    }
+    for (const i of accept.inputs) check(`accept ${JSON.stringify(i)}`, () => { const { code, participants } = Code.parse(i); same('parse', { code, participants }, { code: accept.code, participants: accept.participants }); });
+    for (const r of refuse_secret) same(`refuse secret: ${r.why}`, reason(() => Code.supply(r.secret, 3)), r.reason);
+    const s = C.deriveFromCode(derive.code);
+    same('supplied: K_code and channel_id', [s.kCode, s.channelId].map((b) => b.toString('hex')), [derive.K_code, derive.channel_id]);
+    for (const [list, easy] of [[alert, true], [no_alert, false]]) for (const a of list) same(`${easy ? 'alert' : 'no alert'}: ${a.why}`, [Code.counted(a.secret), Code.easyToGuess(a.secret)], [a.counted, easy]);
   },
   'hello.json'(v) {
     const k = hex(v.K_code), pk = hex(v.pk), cm = E.commitment(pk, hex(v.r));
@@ -135,7 +148,11 @@ const files = {
     for (const r of v.contribution_refuse) refuses(`contribution refuse ${r.why}`, () => W.receiveContribution(r.key, { n: 3, ...r.terms }));
   },
   'sessions.json'(v) {
-    for (const s of v.sessions) for (const p of s.participants) check(`${s.name} / ${p.name}`, () => runScript(p, s.result));
+    for (const s of v.sessions) for (const p of s.participants) {
+      check(`${s.name} / ${p.name}`, () => runScript(p, s.result));
+      const told = new Session({ code: p.private.code, initiator: p.private.initiator }).prepare().events.some(([e]) => e === 'easy_to_guess');
+      if (told || s.easy_to_guess) same(`${s.name} / ${p.name}: told that the code is easy to guess`, told, s.easy_to_guess);
+    }
   },
   'refusals.json'(v) {
     for (const c of v.cases) check(`${c.name} (${c.purpose})`, () => runScript(c));
@@ -147,6 +164,7 @@ function runScript({ private: secret, steps, outcome }, result) {
   const wallets = secret.wallets.map((w) => W.importWallet([w.descriptor], w.network));
   const s = new Session({ code: secret.code, sk: hex(secret.sk), r: hex(secret.r), initiator: secret.initiator, wallets });
   if (s.pk.toString('hex') !== secret.pk) throw new Error('public key');
+  s.prepare();
   const perform = {
     joined: () => s.joined(),
     rejoined: () => s.rejoined(),

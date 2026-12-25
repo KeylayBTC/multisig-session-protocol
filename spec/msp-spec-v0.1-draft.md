@@ -1,20 +1,20 @@
-# Multisig Session Protocol (MSP), Draft Specification v0.1
+# Multisig Session Protocol, Draft Specification v0.1
 
 ```
-  Title:    Multisig Session Protocol (MSP): encrypted sessions for remote
+  Title:    Multisig Session Protocol: encrypted sessions for remote
             multisig setup and signing
   Author:   Stan Reeves <contact@keylay.org>
   Status:   Draft
   Type:     Standards Track (informational until a second implementation exists)
   Created:  2026-08-29 (first complete draft); published 2026-11-21 as v0.1-draft.2
   License:  CC0-1.0 (text), MIT (test vectors and tools)
-  Version:  0.1-draft.3 (2026-12-25). Incompatible on the wire with draft.2;
+  Version:  0.1-draft.4 (2026-12-25). Incompatible on the wire with draft.2;
             see CHANGELOG.md.
   Implementations: none yet. Keylay (app.keylay.org, MIT) is the intended
             first one; see section 14.
 ```
 
-**Abstract.** The Multisig Session Protocol (MSP) lets 2 to 15 people who are not in the same place set up a bitcoin multisig wallet, or sign a transaction from one, in one live session. They share a short code. From it their programs derive a meeting point and a set of pairwise keys, and commit to random values. One of them reads a 12-digit string aloud and the others type it. If it matches everywhere, no one is interposed. Only then does anything about the wallet move: terms, keys, confirmations, or a partially signed transaction (PSBT). Every participant receives every key directly from its contributor, builds the wallet itself, and confirms that everyone else built the same one, so no coordinator can substitute a key. Every signer checks that a transaction spends from a wallet it holds, verifies every amount, and approves the destinations itself. The relay that carries the session is treated as hostile. It sees who connects, when, and how much, and the types of the messages; it learns no key, no wallet, and no transaction, and it stores nothing. MSP defines sessions and messages. The payloads are existing standards: key expressions and descriptors (BIP-380, BIP-383, BIP-389), and PSBTs (BIP-174).
+**Abstract.** The Multisig Session Protocol lets 2 to 15 people who are not in the same place set up a bitcoin multisig wallet, or sign a transaction from one, in one live session: a multisig session. They share a short code. From it their programs derive a meeting point and a set of pairwise keys, and commit to random values. One of them gives the others a 12-digit string, some way that shows who is speaking, and the others type it. If it matches everywhere, no one is interposed. Only then does anything about the wallet move: terms, keys, confirmations, or a partially signed transaction (PSBT). Every participant receives every key directly from its contributor, builds the wallet itself, and confirms that everyone else built the same one, so no coordinator can substitute a key. Every signer checks that a transaction spends from a wallet it holds, verifies every amount, and approves the destinations itself. The relay that carries the session is treated as hostile. It sees who connects, when, and how much, and the types of the messages; it learns no key, no wallet, and no transaction, and it stores nothing. The protocol defines sessions and messages. The payloads are existing standards: key expressions and descriptors (BIP-380, BIP-383, BIP-389), and PSBTs (BIP-174).
 
 **Status.** A complete draft for review and trial implementation. Not frozen, and **not reviewed by a cryptographer**. Read §1.3 before the normative text.
 
@@ -28,7 +28,7 @@ BIP-129 (BSMS) standardized the file that a multisig setup produces. It does not
 
 That gap is where multisig fails. Each signer knows its own key and learns the others' from somewhere. Whoever controls that somewhere can substitute a key at setup, and every signer then faithfully verifies addresses of the wrong wallet. The attack was described in 2020 ("How nearly all personal hardware wallet multisig setups are insecure," BitBox).
 
-MSP closes it with one live session among the people themselves. A short string that they read to each other authenticates everyone's session keys at once, before anything is disclosed. Keys then go from each participant to each other participant, and every program assembles the wallet by the same exact rules. Nobody distributes keys or descriptors, so nobody can swap one without the others seeing it.
+The Multisig Session Protocol closes it with one live session among the people themselves. A short string that they read to each other authenticates everyone's session keys at once, before anything is disclosed. Keys then go from each participant to each other participant, and every program assembles the wallet by the same exact rules. Nobody distributes keys or descriptors, so nobody can swap one without the others seeing it.
 
 The protocol is narrow on purpose. It defines no payload formats, no wallet, and no identity system.
 
@@ -36,7 +36,7 @@ The protocol is narrow on purpose. It defines no payload formats, no wallet, and
 
 ## 1. Purpose and scope
 
-MSP defines the three things that the payload standards leave open for people in different places:
+The protocol defines the three things that the payload standards leave open for people in different places:
 
 1. **Sessions**: how people who share a short code form a private channel and know who is in it (Layer 1, §5).
 2. **Messages**: typed, authenticated envelopes for the steps of a setup and of a signing, and the checks each step requires (Layer 2, §6).
@@ -44,7 +44,7 @@ MSP defines the three things that the payload standards leave open for people in
 
 The envelope is the same on every transport, and no particular party's infrastructure is needed.
 
-**Sessions are for groups.** A session has 2 to 15 participants. One profile covers all sizes: a two-person session is the group session with `n = 2`, not a separate protocol. Fifteen is the most keys a P2SH-P2WSH multisig can hold and more people than will join one call.
+**Sessions are for groups.** A session has 2 to 15 participants. One profile covers all sizes: a two-person session is the group session with `n = 2`, not a separate protocol. Fifteen is the most keys a P2SH-P2WSH multisig can hold and more people than are likely to be online together.
 
 ### 1.1 Non-goals for v0.1
 
@@ -61,7 +61,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 ### 1.3 Limitations of this draft
 
 - **No external cryptographic review.** The author is not a cryptographer. The commitment and membership rules in §5.3, the string in §6.8, and the outline in A.1 have not been reviewed. Draft.1's string had a flaw that let an attacker search offline for a match; the commitment fixes that flaw in the author's judgment, and the group form and the 12-digit length are newer still. Review is a condition of the freeze (§13), not of publishing or testing this draft. `review-questions.md` states what is asked.
-- **The code can be guessed offline.** The channel identifier and the hello's MAC let anyone who holds them test guesses. The defense is 49.5 bits of generated secret and a slow hash, not the protocol's structure. A password-authenticated key exchange would remove it (A.2, review question Q3).
+- **The code can be guessed offline.** The channel identifier and the hello's MAC let anyone who holds them test guesses. The defense is a slow hash and the secret itself, 49.5 random bits in a generated code, and not the protocol's structure. A code that a person made up can have almost no such defense. It is allowed with an alert (§5.1a), and then the string comparison stands alone. A password-authenticated key exchange would remove it (A.2, review question Q3).
 - **Everyone must be online**, and after the comparison begins a participant that loses its memory, such as a phone that reloads the page, ends the session for all (§8.3).
 - **No post-quantum protection.** Recorded traffic is exposed to a future quantum computer, and descriptors stay sensitive for decades. Capability bit 3 is reserved for a hybrid exchange.
 - **Taproot multisig is refused.** `script_type` 1 is reserved until there is a settled convention for `sortedmulti_a` descriptors that hardware signers follow.
@@ -75,13 +75,13 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 ## 2. Terms
 
 - **Session**: one encrypted meeting, made from one code, in which one ceremony takes place.
-- **Session code**: the 12-character secret that names the session, authenticates arrivals, and states how many people to expect (§5.1).
+- **Session code**: the secret that names the session, authenticates arrivals, and states how many people to expect. It is 12 generated characters (§5.1), or longer when a person supplies the secret (§5.1a).
 - **Participant**: one client in a session, holding one session key. In a setup it contributes one wallet key. In a signing it is one of the people present.
-- **Initiator**: the participant who started the session: its client generated the code. (A client that has lost its state cannot remember this, so its user says so; §6.8.) It opens the ceremony by sending its first message. It has no power that the others lack: it cannot change a key, a wallet, or what another signer approves.
+- **Initiator**: the participant whose user started the session, so that its client made the code. (A client that has lost its state cannot remember this, so its user says so; §6.8.) It opens the ceremony by sending its first message. It has no power that the others lack: it cannot change a key, a wallet, or what another signer approves.
 - **Requester**: the initiator of a signing session. **Signer**: any other participant in one.
 - **Held**: said of a participant whose hello has been accepted and whose messages are being authenticated and kept (§5.3).
 - **Freeze**: the moment a participant's list of members becomes final, just before it reveals its nonce (§5.3).
-- **Short authentication string (SAS)**: 12 digits that everyone's program computes and the people compare by voice (§6.8).
+- **Short authentication string (SAS)**: 12 digits that everyone's program computes and the people compare over a channel that shows who is answering (§6.8).
 - **Ceremony**: a setup or a signing.
 - **Bridge**: a participant that carries payloads to and from a signing device that is not itself in the session (§7.3).
 - **Relay**: whatever forwards messages among participants. Trusted for nothing but effort.
@@ -102,7 +102,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 | Hello authentication | HMAC-SHA256 | §5.3 |
 | Encoding | deterministic CBOR (RFC 8949 §4.2) | §6.3 |
 
-**Labels.** Every hash, MAC input, and derivation starts with, or takes as its HKDF `info`, a fixed public ASCII label naming its purpose. The labels in use are `MSP-V1-KDF-SALT`, `MSP-V1-CHANNEL`, `MSP-V1-PAIR`, `MSP-V1-SAS-COMMIT`, `MSP-V1-SAS`, `MSP-V1-MID`, and, for §7.2, `MSP-V1-NOSTR-TAG`. The hello starts with `MSP-HELLO`, which has no version so that any version can recognize another's hello. Changing a primitive or a label needs a new wire version. The one hash without a label is `descriptor_hash` (§6.6a), which is over text that names itself.
+**Labels.** Every hash, MAC input, and derivation starts with, or takes as its HKDF `info`, a fixed public ASCII label naming its purpose. The labels in use are `MSP-V1-KDF-SALT`, `MSP-V1-CHANNEL`, `MSP-V1-PAIR`, `MSP-V1-SAS-COMMIT`, `MSP-V1-SAS`, `MSP-V1-MID`, and, for §7.2, `MSP-V1-NOSTR-TAG`. The hello starts with `MSP-HELLO`, which has no version so that any version can recognize another's hello. Changing a primitive or a label needs a new wire version. The one hash without a label is `descriptor_hash` (§6.6a), which is over text that names itself. The letters `MSP` come from an earlier abbreviation of the protocol's name. The labels are fixed bytes, and they stay as they are.
 
 **Concatenation.** `||` joins byte strings of stated, fixed width. Labels are raw ASCII with no terminator or length. Where the number of items varies, an explicit count comes first, so that two different inputs never give the same bytes. `uint16_be`, `uint32_be`, and `uint64_be` are big-endian integers of 2, 4, and 8 bytes, and `uint8` is one byte.
 
@@ -114,7 +114,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 - A relay, or anyone on the network path, that reads, changes, injects, reorders, drops, or replays traffic.
 - Someone who holds the session code and interposes: caught by the string before anything but random numbers has been sent to them (§6.8).
-- Someone who holds the code and simply joins: caught because the number of participants is fixed by the code (§5.3), because the people count voices, and because anyone whose seat was taken is left waiting or holds a different string (§6.8).
+- Someone who holds the code and simply joins: caught because the number of participants is fixed by the code (§5.3), because the people count who answers, and because anyone whose seat was taken is left waiting or holds a different string (§6.8).
 - Someone who learns the code afterward: past traffic stays unreadable (§5.4).
 - A dishonest participant, the initiator included, who tries to substitute a key, give different people different wallets, list one key twice, or get a signature for something the signer did not see.
 
@@ -123,7 +123,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 - **A compromised device or program** at the end that holds the plaintext (§4.3).
 - **Refusal.** Any participant, or the relay, can stall or stop a session.
 - **Metadata** (§7.4).
-- **One person in two seats.** Keys and seats do not prove different people. Someone who controls two of the clients in a 2-of-3 setup controls the wallet. Only the people can notice, by knowing whom they invited and counting voices.
+- **One person in two seats.** Keys and seats do not prove different people. Someone who controls two of the clients in a 2-of-3 setup controls the wallet. Only the people can notice, by knowing whom they invited and counting who answers.
 - **An invited person who is dishonest later.** That is what the wallet's threshold is for.
 
 **What each participant is guaranteed (normative).** The guarantees are for each participant separately, because participants can be in different states when a session stops, and a sent message cannot be recalled.
@@ -140,7 +140,7 @@ After a session in which every check passed, each participant is still trusting:
 2. **Every other participant's program, for privacy.** Any one of them can disclose the whole wallet's history and future addresses.
 3. **Its signing device**, where it has one. The device's screen is what stands between the user and their own program for the key, the address, and the transaction. Without one, the program is trusted for those too.
 4. **The channels used outside the session**: to share the code, to compare the string, and to compare the address.
-5. **The other people**, to be who their voices suggest and to have contributed keys they control.
+5. **The other people**, to be who they appear to be and to have contributed keys they control.
 
 No participant is trusted for the integrity of the wallet, the initiator included. An implementation's documentation for users MUST state this list.
 
@@ -148,21 +148,21 @@ No participant is trusted for the integrity of the wallet, the initiator include
 
 Facts about other projects are from their public pages and repositories as read in December 2026, and may have changed.
 
-**Signing Room** (S. Carlin; Delving Bitcoin, April 2026; version 5.0.0, December 17, 2026) is a live, account-free product with a CC0 draft specification that predates this one. It began with signing only. Version 5 adds Descriptor Rooms, in which a coordinator fixes the policy, cosigners add keys, and the coordinator publishes a descriptor that each cosigner attests to. It supports Taproot and more script types than MSP. Its revised draft binds ciphertext to its room and field and keeps a hash-chained log. Access rests on a room key carried in the link, so holding the link is membership; the draft has no per-session key agreement, and so no forward secrecy, and no step in which the people check who else is there. MSP has no coordinator and makes that step mandatory. Signing Room serves people who are not online together; MSP v0.1 does not.
+**Signing Room** (S. Carlin; Delving Bitcoin, April 2026; version 5.0.0, December 17, 2026) is a live, account-free product with a CC0 draft specification that predates this one. It began with signing only. Version 5 adds Descriptor Rooms, in which a coordinator fixes the policy, cosigners add keys, and the coordinator publishes a descriptor that each cosigner attests to. It supports Taproot and more script types than this protocol. Its revised draft binds ciphertext to its room and field and keeps a hash-chained log. Access rests on a room key carried in the link, so holding the link is membership; the draft has no per-session key agreement, and so no forward secrecy, and no step in which the people check who else is there. This protocol has no coordinator and makes that step mandatory. Signing Room serves people who are not online together; v0.1 of this protocol does not.
 
 **RoundTable** (Cofund Research; MIT) coordinates 2 to 20 participants through public Nostr relays, at different times, with published test vectors. It is for test funds only and holds keys in the browser. A participant is admitted by an invitation file.
 
-**Wallets with their own coordination.** Nunchuk's group wallets, Bitcoin Keeper's collaborative wallets, Liana Business, and Bitcoin Safe's synchronization over Nostr work among users of one wallet and, except for the last, through its maker's server. **Coldcard Key Teleport** moves keys and PSBTs between devices whose wallet is already set up. MSP is meant to work among different wallets.
+**Wallets with their own coordination.** Nunchuk's group wallets, Bitcoin Keeper's collaborative wallets, Liana Business, and Bitcoin Safe's synchronization over Nostr work among users of one wallet and, except for the last, through its maker's server. **Coldcard Key Teleport** moves keys and PSBTs between devices whose wallet is already set up. This protocol is meant to work among different wallets.
 
-**Message identity.** R. Turon's analysis of PSBT and MuSig2 coordination over relays that deliver at least once (Delving Bitcoin, September 2026) argues for identities bound to session, round, and signer, for sequence numbers per session, and for nonce state used once. §6.1 and §6.5 adopt the first two. MSP carries no MuSig2 or FROST rounds.
+**Message identity.** R. Turon's analysis of PSBT and MuSig2 coordination over relays that deliver at least once (Delving Bitcoin, September 2026) argues for identities bound to session, round, and signer, for sequence numbers per session, and for nonce state used once. §6.1 and §6.5 adopt the first two. The protocol carries no MuSig2 or FROST rounds.
 
 **Canonical descriptors.** C. Raw's draft BIP (bitcoin/bips pull request 2422) fixes one text for a descriptor. §6.6a uses its form.
 
-**BSMS (BIP-129)** defines the files of a setup. MSP does not carry its Round-1 record, because common wallets do not export signed ones, and generates its Round-2 file locally for import. BSMS's first-address check is the model for the pre-funding checkpoint.
+**BSMS (BIP-129)** defines the files of a setup. This protocol does not carry its Round-1 record, because common wallets do not export signed ones, and generates its Round-2 file locally for import. BSMS's first-address check is the model for the pre-funding checkpoint.
 
 **Blockchain Commons.** BC-UR is a QR encoding for the bridge (§7.3). BCR-2024-004 and GSTP pair requests with responses (§6.10). Gordian Envelope and GSTP sealing were not adopted, because they seal to long-term keys. Hubert (BCR-2025-006) is a dead-drop layer to study for version 2.
 
-**Nostr.** NIP-46 and NIP-44 derive from long-term identity keys, which give a relay a durable identifier and give up forward secrecy. MSP runs its own handshake inside events (§7.2).
+**Nostr.** NIP-46 and NIP-44 derive from long-term identity keys, which give a relay a durable identifier and give up forward secrecy. This protocol runs its own handshake inside events (§7.2).
 
 **Cryptographic antecedents.** Commit-then-reveal short strings are due to Vaudenay, with group versions by Laur and Pasini; ZRTP (RFC 6189) and Bluetooth numeric comparison are deployed relatives. X3DH and PQXDH shape Appendix A.1, CPace is the exchange named in A.2, and MLS (RFC 9420) was considered in A.5. Magic Wormhole is the best-known use of a short code with an online-only guessing bound.
 
@@ -172,7 +172,9 @@ Facts about other projects are from their public pages and repositories as read 
 
 ### 5.1 Session code
 
-A session code is 12 characters from the 31-character **unambiguous set** `23456789abcdefghjkmnpqrstuvwxyz` (the digits and lowercase letters without `0`, `1`, `i`, `l`, and `o`). The position of a character in that string, 0 to 30, is its value. The client that starts a session generates the code. It is displayed in lowercase as `xxxx-xxxx-xxxx`.
+There are two kinds of session code. A **generated code** is the default and the recommended kind. A **supplied code** carries a secret that a person made up (§5.1a). Every implementation MUST accept both. The kinds differ in how they are written and checked, and in nothing after that.
+
+**Generated code.** 12 characters from the 31-character **unambiguous set** `23456789abcdefghjkmnpqrstuvwxyz` (the digits and lowercase letters without `0`, `1`, `i`, `l`, and `o`). The position of a character in that string, 0 to 30, is its value. The client that starts a session generates the code. It is displayed in lowercase as `xxxx-xxxx-xxxx`.
 
 | Characters | Content |
 |---|---|
@@ -180,7 +182,7 @@ A session code is 12 characters from the 31-character **unambiguous set** `23456
 | 2 to 11 | **Secret.** Ten characters, each chosen uniformly from the set by a cryptographically secure random source with rejection sampling (discard byte values of 248 and above before reducing modulo 31). About 49.5 bits. |
 | 12 | **Check character.** The character with value `(1*v1 + 2*v2 + ... + 11*v11) mod 31`, where `v1` to `v11` are the values of characters 1 to 11. |
 
-**The count is part of the secret's derivation, not a hint.** All twelve characters feed the key derivation in §5.2, so two clients that disagree about the count never meet. This is how every participant knows how many people to expect before it reveals anything (§5.3).
+**The count is part of the secret's derivation, not a hint.** Every character of the code feeds the key derivation in §5.2, so two clients that disagree about the count never meet. This is how every participant knows how many people to expect before it reveals anything (§5.3).
 
 **The check character** catches every single wrong character and every swap of two characters, because 31 is prime and the weights differ. It costs an attacker nothing and saves an honest person from waiting in an empty room.
 
@@ -188,24 +190,91 @@ A session code is 12 characters from the 31-character **unambiguous set** `23456
 
 1. Map the ASCII letters `A` to `Z` to lowercase. Map nothing else: an implementation MUST NOT use locale-dependent or full Unicode case mapping.
 2. Remove every character that is not in `[a-z0-9]`.
-3. Refuse the input, and tell the user, if the length is not 12, if any character is outside the unambiguous set, if the first character's value is above 13, or if the check character is wrong.
+3. If the result begins with `u`, it is a supplied code: apply the checks of §5.1a. Otherwise it is a generated code: refuse it, and tell the user, if the length is not 12, if any character is outside the unambiguous set, if the first character's value is above 13, or if the check character is wrong.
 
-An implementation MUST NOT accept a code that a person made up. A user-chosen code would have to survive offline guessing (§5.2), and people do not choose codes that do. An implementation MUST NOT silently change a look-alike character into another; it reports the bad character and lets the person fix it.
+No generated code begins with `u`, and no supplied code is 12 characters long, so the two cannot be confused. An implementation MUST NOT silently change a look-alike character into another; it reports the bad character and lets the person fix it.
 
-**Lifetime and exposure.** A code is used for one session. An implementation MUST NOT reuse it after the session ends for any reason, and MUST NOT put it in a log, in a URL (its fragment included), or in any field a transport can see.
+**Lifetime and exposure.** A code of either kind is used for one session. An implementation MUST NOT reuse it after the session ends for any reason, and MUST NOT put it in a log, in a URL (its fragment included), or in any field a transport can see.
+
+### 5.1a Codes that a person supplies
+
+Some people do not want to trust a program's random numbers, and some want to agree on a code in person, before anyone opens a program. Supplied codes serve both. They are allowed and **not recommended**: a relay can test guesses at a code (§5.2), and what people make up is far easier to guess than it feels.
+
+The person supplies only the **secret**. The program adds the rest.
+
+| Characters | Content |
+|---|---|
+| 1 | The letter `u`. |
+| 2 | The count character, as in §5.1. |
+| 3 to L-1 | **Secret.** 10 to 64 characters from `a` to `z` and `0` to `9`, after steps 1 and 2 of the normalization. |
+| L, the last | **Check character** from the unambiguous set, with value `(w1*v1 + w2*v2 + ... + w(L-1)*v(L-1)) mod 31`. |
+
+The weight of character `i`, counted from 1, is `wi = ((i - 1) mod 29) + 1`, which for the first 29 characters is the weight of §5.1. The values are those of §5.1, and `0`, `1`, `i`, `l`, and `o` have the values 31 to 35. The check catches every single wrong character and every swap of neighbors, except where the two characters are one of the pairs `0`/`2`, `1`/`3`, `i`/`4`, `l`/`5`, and `o`/`6`, whose values are equal modulo 31. It keeps the characters that people confuse, such as `0` and `o`, apart.
+
+The code is displayed in lowercase as `u`, count, hyphen, secret, hyphen, check: `u3-riverstone88lamp-n`. All of it is the password in §5.2.
+
+**Checks (normative).** Refuse a supplied code, and tell the user, if it is not 13 to 67 characters long (`length`: say that the code is incomplete or too long), if the count character is not in the unambiguous set or its value is above 13 (`count`), if the last character is not in the unambiguous set (`character`), or if the check character is wrong (`check`).
+
+**Making one (normative).** A program that starts a session offers a generated code first. It SHOULD let the user supply a secret instead, as a second choice. Then:
+
+- Refuse a secret with fewer than 10 or more than 64 characters after normalization.
+- If normalization removed anything that is not ASCII, say so, also when refusing the length, and do not go on until the secret has been typed again with only the letters `a` to `z` and digits. A secret in another alphabet would otherwise lose most of itself in silence, and an accented letter can be stored in two ways that leave different text behind.
+- Tell the user **never to type a wallet's recovery words, a PIN, or a password that is used anywhere else**. Everyone in the session sees the code, and a relay can test guesses at it. A bitcoin program that asks for a secret looks like one that asks for a seed.
+- Tell the user that a name, a date, a quotation, a verse, or anything used before is a poor secret, and that dice are the best way to make one: 30 rolls, typed as digits.
+- Tell the user that a secret is spent after one session, even one that failed. The program forgets it (§8.2) and cannot check. After a failed session, offer a generated code, and MUST NOT put the old secret back.
+- Apply the alert below.
+
+An implementation MAY let a joiner type the secret and the number of people in place of the whole code. It then builds the code itself, and the result is the same. The rule above about characters that are not ASCII applies here too. If what was typed as a secret is itself a valid code, the program MUST ask whether it was meant as one. A typing slip is not caught this way, so an implementation that offers it MUST say, while nobody else has arrived, that the secret or the number may differ from the others'.
+
+People who agree on a secret beforehand also have to agree on who starts (§6.8). A program that starts with a supplied secret MUST say that only one person starts and the others join. It too asks about a secret that is itself a valid code.
+
+**The easy-to-guess alert (normative).** No program can tell that a secret is strong. It can only notice that nothing suggests so. For a supplied code, count the characters of the secret, leaving out each character, from the third on, that does one of the following. (A character that is left out still takes part in later runs and steps.)
+
+- It completes a run of three characters that began earlier in the secret. The two runs may overlap: `ababa` counts 4.
+- It continues a step: its ASCII code minus that of the character before it equals the difference before that, as in `aaa`, `123`, `cba`, and `246`.
+
+The secret is **easy to guess** if fewer than 20 of the counted characters are digits and fewer than 34 are counted in all. An implementation MAY use a stricter test. It MUST alert on every secret that this one catches.
+
+The numbers credit a digit with 2.5 bits and any other character with 1.5, about what ordinary text carries, against a target of 50 bits, the strength of a generated code. The two limits are separate; the credits are not added up. The test uses no word list, so it treats every language written in these letters alike and catches `b1tc01n2024` as surely as `bitcoin2024`. It has two known faults, both accepted. It flags secrets that some other program made at random, up to about 36 characters long, and coin flips of any length. And it misses long secrets that are not secret: quotations, addresses, transaction ids, keyboard patterns, lists of dates, and a poor secret with words around it. So an implementation MUST NOT call any supplied secret strong, safe, or good.
+
+When the test catches a secret:
+
+- **The person who supplies it** MUST be told, before the code is shown or used, that someone could guess it, and what that would let them do (below). The program offers a generated code as the default answer. Going on takes a separate, deliberate choice, asked for every time and never remembered.
+- **Every person who joins with it** MUST be told the same before the program connects to the channel, because joining already gives the relay `channel_id`, and offered the choice to leave. They did not pick the code, and the risk is theirs too.
+
+When the test does not catch it, a joiner MUST still be told that a person made this code up and that no program can tell how hard it is to guess.
+
+**What a guessed code gives an attacker.** The salt is fixed and public (§5.2), so a list of likely secrets has to be stretched only once for each number of people, and then serves against every session, for good. A million guesses is about a night's work for one ordinary computer, and less for a graphics card. Whoever runs the relay, or has its records, knows a listed secret the moment the first person joins. Anyone else can wait in the rooms of the secrets at the top of the list, at an honest relay, and see who comes.
+
+It gives the attacker:
+
+- *A place in the middle*, if it runs the relay. It can put itself between the participants. The string comparison (§6.8) then fails for it, except with a chance of 1 in 10^12 per session. But the comparison is now the **only** defense. If the people skip it, or press on after a mismatch, the attacker reads everything and can substitute keys in a new wallet.
+- *A seat.* It can join as one of the `n`. The strings then agree, because nobody is interposed. Only counting the people who answer, and the waiting screen of the person who was left out, show it (§6.8). People who do not count give a stranger the terms, the keys, the addresses, and in a setup a key in their wallet.
+- *Disruption at will.* It can end the session, and any later one with the same code.
+- *Recognition.* It can tell that a session used this code, and link every session that did.
+
+It does not give the attacker:
+
+- *Past sessions.* Traffic that was recorded cannot be decrypted with the code (§5.4).
+- *Anything about the wallet before the comparison.* Until its user confirms, a program sends nothing but nonces (§6.8).
+- *The power to spend.* No private key of a wallet is ever in a session.
+
+With a generated code an attacker must first obtain the code from a person. With a guessable one it need not, so a mistake at the comparison becomes a loss with nothing else in the way. An implementation MUST NOT offer supplied codes without the comparison of §6.8.
+
+Two groups that make up the same secret for the same number of people meet in one room. Their sessions fail, or strangers fill each other's seats, which the count of people shows.
 
 ### 5.2 Derived values
 
 ```
 salt_v1    = SHA-256("MSP-V1-KDF-SALT")
-K_code     = PBKDF2-HMAC-SHA512(password = the 12-character code, ASCII,
+K_code     = PBKDF2-HMAC-SHA512(password = the normalized code, ASCII,
                                  salt     = salt_v1,
                                  iterations = 300000,
                                  length   = 32 bytes)
 channel_id = SHA-256("MSP-V1-CHANNEL" || K_code)             // 32 bytes
 ```
 
-`channel_id` names the rendezvous point. It and the hello's MAC (§5.3) are the only code-derived values a transport sees, and both are **offline oracles**: whoever holds one can test guesses at the code, at one PBKDF2 evaluation per guess. With 49.5 bits of secret, a search takes on average 2^48.5 evaluations. The salt is public and the same for everyone, so one evaluation tests a guess against every session an attacker has recorded; the expected work to break *some* one of N recorded sessions falls by a factor of N. Two facts bound the damage. A code recovered after the session ends decrypts nothing (§5.4). A code recovered while the session is open lets an attacker interpose, which the string comparison detects (§6.8).
+`channel_id` names the rendezvous point. It and the hello's MAC (§5.3) are the only code-derived values a transport sees, and both are **offline oracles**: whoever holds one can test guesses at the code, at one PBKDF2 evaluation per guess. Against the 49.5 random bits of a generated code, a search takes on average 2^48.5 evaluations. Against a supplied code it takes as many as the secret deserves, which can be very few (§5.1a). The salt is public and the same for everyone, so one evaluation tests a guess against every session an attacker has recorded; the expected work to break *some* one of N recorded sessions falls by a factor of N. Two facts bound the damage. A code recovered after the session ends decrypts nothing (§5.4). A code recovered while the session is open lets an attacker interpose, which the string comparison detects (§6.8).
 
 `kdf = 1` names this function. v0.1 defines no other, and the byte does not make a later change painless: two clients that stretch a code differently arrive at different channels and never see each other's hello. A second KDF needs a discovery rule that this document does not define.
 
@@ -535,13 +604,13 @@ Finalizing puts exactly `m` signatures, in the order of the keys in the witness 
 
 **What a signer checks in PSBT_COMBINE (normative).** That the unsigned transaction and every other global and output field are the request's; and either, without `txid`, that every input holds what the request held plus only valid signatures by the wallet's keys, that there is at least one new one, that a key which signed one input signed them all, and that the threshold is not yet reached; or, with `txid`, that every input carries exactly the fields allowed above, that its final witness is complete and valid for this wallet, and that the transaction id computed from it equals `txid`. A failure is an ABORT (`validation_failure`); it does not undo a signature already sent. A signer whose user has not answered yet makes the same checks, takes the outcome, and stops asking. One that has already refused or declined has ended, and ignores the message.
 
-**Signers do not compare requests.** The protocol does not show a signer what the others were sent. A dishonest requester can send two signers two different transactions. It gains nothing that it could not get from two separate sessions: each signature is still on what its own signer approved, and a transaction still needs `m` signatures over the same bytes. But an implementation MUST NOT tell a signer that the others were asked to approve the same payment. It SHOULD show the transaction id, which is fixed before anyone signs, so that people on a call can compare it.
+**Signers do not compare requests.** The protocol does not show a signer what the others were sent. A dishonest requester can send two signers two different transactions. It gains nothing that it could not get from two separate sessions: each signature is still on what its own signer approved, and a transaction still needs `m` signatures over the same bytes. But an implementation MUST NOT tell a signer that the others were asked to approve the same payment. It SHOULD show the transaction id, which is fixed before anyone signs, so that people can compare it.
 
 Broadcasting is outside the protocol. Any participant that holds the finalized transaction can broadcast it.
 
 ### 6.8 Short authentication string (mandatory)
 
-The short authentication string (SAS) is the check that catches someone who holds the code and should not. Every participant's program computes a string from every participant's key and nonce. The people read it to each other. If nobody is interposed, all the strings are the same.
+The short authentication string (SAS) is the check that catches someone who holds the code and should not. Every participant's program computes a string from every participant's key and nonce. The people compare it with each other. If nobody is interposed, all the strings are the same.
 
 **SAS_REVEAL** (type 9) body: `{ 1: nonce: bytes(32) }` and nothing else. Each participant sends it to every other participant at the freeze (§5.3). It is the first envelope anyone sends, it is the same in both kinds of session, and it says nothing about what the session is for. On receipt, a participant recomputes `cm` from the nonce and the sender's `pk` and MUST ABORT (`commit_mismatch`) if it differs from the one in the sender's hello.
 
@@ -562,30 +631,35 @@ SAS = sas_input as a 256-bit big-endian integer, modulo 10^12,
 
 10^12 is about 2^39.9.
 
-**What the program does (normative).** The initiator's program shows the string, asks its user to read it aloud, and asks whether everyone said that it matched. Every other program shows an entry field and asks its user to type what they hear; it MUST NOT show its own string until the user has typed the same one. Software makes the comparison because people who are shown two strings and a button often press the button.
+**What the program does (normative).** The initiator's program shows the string, asks its user to give it to the others, and asks whether everyone said that it matched. Every other program shows an entry field and asks its user to type what they were given; it MUST NOT show its own string until the user has typed the same one. Software makes the comparison because people who are shown two strings and a button often press the button.
 
-- Every program shows the number of participants, in words that ask the user to count voices, for example "3 people, you included. You should hear 2 others."
-- *Does not match* MUST be as prominent as any other choice, and MUST be available from the moment of joining until this participant has an outcome, and through the afterglow of *wallet agreed*: in the waiting room, during the comparison, and after *matches*, because a friend may speak up late. Before the freeze it ends the session locally as *aborted*, with nothing sent. There MUST be no way past the comparison.
-- Mishearing is the usual cause of a wrong entry. The first two wrong entries SHOULD be answered with a request to hear the digits again, slowly. The third MUST be treated as *does not match*.
+- Every program shows the number of participants, in words that ask the user to count the people who answer, for example "3 people, you included. You should hear from 2 others."
+- *Does not match* MUST be as prominent as any other choice, and MUST be available from the moment the string can be compared until this participant has an outcome, and through the afterglow of *wallet agreed*: during the comparison and after *matches*, because a friend may speak up late. There MUST be no way past the comparison.
+- Before there is a string, a user cannot say that it does not match, and a button with that label confuses people. The user MUST still be able to end the session at any moment. The waiting screen MUST also ask whether the others are already comparing, and offer an answer that means yes. That answer has the effect of *does not match*: it ends the session locally as *aborted*, with nothing sent, and the program gives the same guidance and tells the user to warn the others.
+- Mishearing or mistyping is the usual cause of a wrong entry. The first two wrong entries SHOULD be answered with a request to ask for the digits again. The third MUST be treated as *does not match*.
 - After a right entry the program shows the string, so that this user can read it to others, and asks whether everyone else said that theirs matched. Only that answer is the choice *matches*.
-- For users who cannot type what they hear, an implementation MAY offer, on request and never by default, to show the string for comparison by eye.
+- For users who cannot type what they are given, an implementation MAY offer, on request and never by default, to show the string for comparison by eye.
 - The screen MUST NOT show the kind of session, any terms, or any wallet, because the program does not yet know them.
 
 **How people compare (normative for the instructions shown).**
 
-- One call with everyone on it is best. One person reads the string, twice if asked. Everyone else types it and says whether it matched.
-- Several smaller calls are allowed if **every pair of participants** speaks directly. For three people that is one call more. The initiator's calls come first, because only the initiator starts with a string to read. A starter who phones the others one at a time, and reports to each that the rest matched, is not enough: everyone would then trust the starter for who the others are, and removing that trust is the purpose of this protocol.
-- Each user chooses *matches* only after hearing **every** other participant say so. The string of someone who stays silent may differ. If anyone's program is still waiting for people while the others compare, someone has taken that person's seat: everyone chooses *does not match*, and the waiting screen MUST say so.
-- They count voices. The string is the same for everyone even if one of the participants is a stranger who joined with a stolen code and took a seat, and the string alone does not show it. If the seat was empty, the count does: the number of people heard MUST equal the number on the screen. If the stranger took the seat of someone who is on the call, the count is right, and it shows in the program of the person left out, which is still waiting or shows a different string.
-- The channel MUST show who is speaking: in person, a voice or video call between people who know each other, or a messenger whose contacts have been verified. SMS, ordinary email, and unverified contacts MUST NOT be used. The channel need not be private.
+- The channel MUST show who is answering. In person, a live voice or video call, voice messages between people who know each other's voices, and a messenger in which the people have verified each other's contacts all qualify. SMS, ordinary email, and unverified contacts MUST NOT be used. The channel need not be private.
+- An implementation MUST say in plain words what qualifies and what does not. "A verified channel" alone is not enough, because people take a familiar phone number for verification.
+- One conversation with everyone in it is best: one room, one call, or one group chat. In a chat, that means that every two people in it have verified each other. One person gives the string, again if asked. Everyone else types it and says whether it matched.
+- In voice messages or a chat, each person who answers sends the string back, not only "it matches". The string is new in every session, so an old message cannot serve as the answer.
+- Several smaller conversations are allowed if **every pair of participants** communicates directly. For three people that is one conversation more. The initiator's conversations come first, because only the initiator starts with a string to give. A starter who speaks to the others one at a time, and reports to each that the rest matched, is not enough: everyone would then trust the starter for who the others are, and removing that trust is the purpose of this protocol.
+- Each user chooses *matches* only after **every** other participant has said so. The string of someone who stays silent may differ. If anyone's program is still waiting for people while the others compare, someone has taken that person's seat: everyone chooses *does not match*, and the waiting screen MUST say so.
+- They count the people who answer. The string is the same for everyone even if one of the participants is a stranger who joined with a stolen code and took a seat, and the string alone does not show it. If the seat was empty, the count does: the number of people heard from MUST equal the number on the screen. If the stranger took the seat of someone who is in the conversation, the count is right, and it shows in the program of the person left out, which is still waiting or shows a different string.
+- The channels are not equally strong. Whoever controls a member's phone or messenger account can answer as that member in a chat, and voices can be imitated. If the session code went through the same chat, one compromised device exposes the code and can also forge the answers. People SHOULD compare the string over a different channel from the one that carried the code.
+- The string is not secret, but the conversation can be sensitive. An ordinary phone call or video call that is not end-to-end encrypted authenticates the speakers, and also records who spoke with whom, and may expose the wallet's address if it is read out. A group that may be under surveillance SHOULD use an end-to-end encrypted application, and an implementation SHOULD tell its users so. This is advice about privacy; the check does not depend on it.
 
-If anyone's string differs, everyone chooses *does not match*. The program MUST send ABORT (`sas_mismatch`) if it has frozen, MUST say that either the line is bad or someone is in the middle, and MUST tell the user to begin again with a new code sent another way.
+If anyone's string differs, everyone chooses *does not match*. The program MUST send ABORT (`sas_mismatch`) if it has frozen, MUST say that either the string was passed on wrongly or someone is in the middle, and MUST tell the user to begin again with a new code sent another way.
 
 **Nothing before the comparison (normative).** Until its own user has chosen *matches*, a participant MUST NOT send any envelope but SAS_REVEAL and ABORT, MUST NOT put `detail` in an ABORT, and MUST NOT act on any ceremony message.
 
 **Hold rule (normative).** Users confirm at different moments, and memberships freeze at different moments. A participant therefore MUST authenticate and keep every lawful message that arrives early, from the moment it holds the sender's hello, at most one of each type from each sender, and process what it holds once the state allows. A SAS_REVEAL is checked against its commitment when it arrives and used at the receiver's own freeze; ceremony messages wait for the user's confirmation. In a setup, a participant's KEY_CONTRIBUTION and DESCRIPTOR_CONFIRM can both arrive before a slower participant's user has looked up, and SESSION_INIT can arrive after another participant's KEY_CONTRIBUTION. Neither is an error. But a sender's first envelope is always its SAS_REVEAL, and counters keep the order, so a ceremony message or an ERROR from a sender whose nonce the receiver does not yet have MUST cause ABORT (`validation_failure`).
 
-**Who opens (normative).** The participant whose client generated the code is the **initiator**, and only the initiator sends SESSION_INIT or PSBT_REQUEST. When a code is typed in, an implementation MUST let the user say that they started this session, because a page that was reloaded in the waiting room has forgotten; the user is then the initiator. Its first message names the kind of session, so a joiner does not choose one in advance. A participant MUST ABORT (`role_conflict`) if it is the initiator and receives an opening message, if two participants open, or if a message arrives that belongs to the other kind of session or to the other role.
+**Who opens (normative).** The participant whose user chose to start the session, and whose client therefore made the code, is the **initiator**, and only the initiator sends SESSION_INIT or PSBT_REQUEST. Building a code from a secret and a number in order to join (§5.1a) does not make a client the initiator. When a code is typed in, an implementation MUST let the user say that they started this session, because a page that was reloaded in the waiting room has forgotten; the user is then the initiator. Its first message names the kind of session, so a joiner does not choose one in advance. A participant MUST ABORT (`role_conflict`) if it is the initiator and receives an opening message, if two participants open, or if a message arrives that belongs to the other kind of session or to the other role.
 
 **Why the search fails.** Suppose an attacker holds the code and controls the relay. It splits the honest participants into two or more views, presenting its own keys in each. For the strings to agree, two different inputs must give the same value modulo 10^12. Take any honest participant X. Everything the attacker can choose in X's view, which is the keys and the nonces behind the commitments, is fixed in hellos that X held at its freeze. X reveals its own nonce only after that. So the last input to X's string is 256 random bits that the attacker did not know when it fixed the rest, and X's string is unpredictable to it. Of two honest participants with different views, one freezes last, and at that moment the other's string is at best already known. The chance that they agree is about 1 in 10^12, or 2^-39.9, and no computation raises it. To go unnoticed the attacker needs all the honest views to agree, so the bound does not grow with `n`. Each session that the attacker can interpose on is one more try at the same odds.
 
@@ -627,9 +701,9 @@ A receiver treats an unknown code as a plain error or abort. After an ABORT the 
 
 ### 6.10 Compatibility profile: BCR-2024-004 / GSTP (non-normative in v0.1)
 
-MSP's vocabulary deliberately mirrors Blockchain Commons Request/Response semantics so a future bridge is a mapping, not a rewrite:
+The protocol's vocabulary deliberately mirrors Blockchain Commons Request/Response semantics so a future bridge is a mapping, not a rewrite:
 
-| MSP | BCR-2024-004 |
+| This protocol | BCR-2024-004 |
 |---|---|
 | `mid` and `re` | ARID request/response pairing |
 | `note` body field | request `note` assertion |
@@ -637,7 +711,7 @@ MSP's vocabulary deliberately mirrors Blockchain Commons Request/Response semant
 | KEY_CONTRIBUTION (as answer to SESSION_INIT) | `getKey` (101) response semantics |
 | DESCRIPTOR_CONFIRM (the locally assembled descriptor, confirmed rather than proposed) | `getOutputDescriptor` (103) response semantics |
 
-A future capability MAY define `body` payloads that are GSTP-sealed Gordian Envelopes carried opaquely inside MSP envelopes. That would protect a message across hops the session does not control. It is not required in v0.1 because no browser-native Envelope/GSTP implementation exists; requiring it would shut out browser applications. Whether to register function numbers for it is an open question to the Gordian community.
+A future capability MAY define `body` payloads that are GSTP-sealed Gordian Envelopes carried opaquely inside the protocol's envelopes. That would protect a message across hops the session does not control. It is not required in v0.1 because no browser-native Envelope/GSTP implementation exists; requiring it would shut out browser applications. Whether to register function numbers for it is an open question to the Gordian community.
 
 ---
 
@@ -657,7 +731,7 @@ An envelope is transport-independent bytes. A binding defines how `channel_id` m
 
 ### 7.2 Nostr (specified in outline; not part of v0.1 conformance)
 
-- MSP's own encryption runs inside the event. NIP-44's conversation key is a static agreement between identity keys and has no forward secrecy, so an MSP session MUST NOT rely on it.
+- The protocol's own encryption runs inside the event. NIP-44's conversation key is a static agreement between identity keys and has no forward secrecy, so a multisig session MUST NOT rely on it.
 - Each participant signs with a Nostr key made for this session and erased with it, never a key the user is known by.
 - Events use an **ephemeral** kind (20000 to 29999), which relays forward and do not store. The channel is found by one tag, `SHA-256("MSP-V1-NOSTR-TAG" || channel_id)` in hexadecimal. The content is one hello or envelope in base64. The tag is a third offline oracle on the code, no better than the two in §5.2.
 - A client uses several relays at once. Copies of one message are harmless: a repeated hello changes nothing, and a repeated envelope is dropped by its counter.
@@ -690,15 +764,17 @@ An implementation's security documentation MUST state this for each transport it
 | The code, `K_code`, the nonces, the string | no | no |
 | Terms, keys, descriptor, hash, addresses, PSBTs, transaction ids, notes | no | no |
 
+For a supplied code that can be guessed (§5.1a), assume that the relay knows the code and `K_code`, and that it can link sessions that used the same one. The other rows hold for a relay that only watches. One that puts itself in the middle also sees the nonces and each side's string and, if the people skip the comparison, everything else.
+
 The header is in the clear so that a relay, a bridge, and a receiver can handle messages without decrypting them. Hiding the message type was considered and declined: the pattern of sizes and turns gives most of it away.
 
 ### 7.5 Transports considered and not specified (non-normative)
 
 Recorded so that a reviewer can see what was evaluated and why, and so that a future binding starts from the analysis rather than repeating it. The envelope (§6.1) is transport-independent; adding any of these later is a new §7 binding, not a protocol change.
 
-**Lightning onion messages.** Lightning's onion messages (the payment-less, onion-routed messages introduced with BOLT 12 offers) are the right primitive if MSP is ever carried over Lightning: they cost nothing, need no payment to succeed, and route through several hops so that no single hop learns both sender and recipient, with the recipient able to hide its node behind a blinded path. That is a network-level privacy property no other binding in this section provides: the WebSocket relay and every Nostr relay see participant IP addresses (§7.4). Payments carrying custom data (keysend-style records) and direct peer messages were rejected: the first costs sats and fails like a payment, the second works only between directly connected nodes.
+**Lightning onion messages.** Lightning's onion messages (the payment-less, onion-routed messages introduced with BOLT 12 offers) are the right primitive if the protocol is ever carried over Lightning: they cost nothing, need no payment to succeed, and route through several hops so that no single hop learns both sender and recipient, with the recipient able to hide its node behind a blinded path. That is a network-level privacy property no other binding in this section provides: the WebSocket relay and every Nostr relay see participant IP addresses (§7.4). Payments carrying custom data (keysend-style records) and direct peer messages were rejected: the first costs sats and fails like a payment, the second works only between directly connected nodes.
 
-Onion messages are not specified for v0.1 because (a) every participant must run, or delegate to, a Lightning node, which a browser cannot do and which delegation would reintroduce as a trusted party; (b) a node's public key is a long-lived identifier, so sessions run from the same node are linkable across sessions, which is what fresh session keys avoid, and blinded paths only partly mitigate this; (c) a node with channels has an on-chain footprint, so coordinating a multisig ceremony from a funded node can correlate the ceremony with on-chain funds (§7.4); (d) delivery is best-effort with no store-and-forward, so it serves neither offline participants nor the asynchronous profile (A.1); (e) forwarding support differs across node implementations; and (f) message size is bounded at tens of kilobytes, so large PSBTs would require chunking. The natural future audience is wallets that already embed a Lightning node: for two such wallets, an onion-message binding would give MSP onion-routed transport without a relay. A binding MUST NOT reuse a node's long-lived identity key for session authentication; the §5 handshake runs unchanged inside the messages, exactly as it does inside Nostr events (§7.2).
+Onion messages are not specified for v0.1 because (a) every participant must run, or delegate to, a Lightning node, which a browser cannot do and which delegation would reintroduce as a trusted party; (b) a node's public key is a long-lived identifier, so sessions run from the same node are linkable across sessions, which is what fresh session keys avoid, and blinded paths only partly mitigate this; (c) a node with channels has an on-chain footprint, so coordinating a multisig ceremony from a funded node can correlate the ceremony with on-chain funds (§7.4); (d) delivery is best-effort with no store-and-forward, so it serves neither offline participants nor the asynchronous profile (A.1); (e) forwarding support differs across node implementations; and (f) message size is bounded at tens of kilobytes, so large PSBTs would require chunking. The natural future audience is wallets that already embed a Lightning node: for two such wallets, an onion-message binding would give the protocol onion-routed transport without a relay. A binding MUST NOT reuse a node's long-lived identity key for session authentication; the §5 handshake runs unchanged inside the messages, exactly as it does inside Nostr events (§7.2).
 
 **Oblivious HTTP (RFC 9458).** Rejected. OHTTP encapsulates single, stateless request/response exchanges and requires a relay and a gateway run by non-colluding operators; an interactive session is outside its model, and the `channel_id` would let the gateway link a session's requests regardless. IP privacy for the live relay is better obtained from Tor or an onion-service relay, which carry the existing binding unchanged.
 
@@ -717,7 +793,7 @@ Onion messages are not specified for v0.1 because (a) every participant must run
 | CEREMONY | the opening message was sent or accepted | the ceremony's messages |
 | DONE | an outcome was reached | resend requests, for 2 minutes; after *wallet agreed*, also ABORT and *does not match* |
 
-In every state from WAITING to CEREMONY the user can also choose *does not match* (§6.8).
+In every state from WAITING to CEREMONY the user can also end the session. From the moment the string can be compared, that includes *does not match*; while waiting, it includes the answer that the others are already comparing (§6.8).
 
 Each participant keeps its own state, and participants are routinely one state apart. The initiator MUST NOT send an opening message before it is VERIFIED.
 
@@ -736,7 +812,7 @@ An implementation MAY use shorter limits for waiting, idle, and total, and MUST 
 
 **A signer stops asking first (normative).** A signer whose user has a request on the screen and has not answered it uses limits 5 minutes shorter than the requester's: 25 minutes idle and 110 in total. It then ends *incomplete* and MUST NOT send a signature. This makes it rare, not impossible, that a signature leaves for a requester that has already gone: clocks start at each participant's own freeze, and a resent request arrives late. An initiator becomes a requester when it sends PSBT_REQUEST. It MUST NOT send one later than 90 minutes after its freeze, so that there is time to sign.
 
-In the afterglow the participant answers a member's roll call with its cached envelopes, so that someone whose connection dropped at the last step can still finish, or learn that this participant refused. After *wallet agreed* it also accepts an ABORT (§6.6) and its own user's *does not match* (§6.8). It acts on nothing else, and no other outcome changes. An ABORT sent this late may miss someone whose afterglow has ended, so the implementation MUST ask its user to tell everyone on the call not to fund the wallet.
+In the afterglow the participant answers a member's roll call with its cached envelopes, so that someone whose connection dropped at the last step can still finish, or learn that this participant refused. After *wallet agreed* it also accepts an ABORT (§6.6) and its own user's *does not match* (§6.8). It acts on nothing else, and no other outcome changes. An ABORT sent this late may miss someone whose afterglow has ended, so the implementation MUST ask its user to tell everyone not to fund the wallet.
 
 Session state, meaning the code, `K_code`, keys, nonces, counters, and cached envelopes, MUST be kept in volatile memory only. It MUST be erased when the afterglow ends. The pairwise keys MUST be erased as soon as the outcome is reached, unless it is *wallet agreed*; the cached envelopes do not need them. What an implementation keeps afterward is the user's own result: the wallet, the PSBT, and the outcome.
 
@@ -774,7 +850,7 @@ An outcome describes this participant's exchange and says nothing about the othe
 - **Initiator role.** The signer role, plus generating the code, SESSION_INIT, and PSBT_REQUEST with the requester's checks and PSBT_COMBINE.
 - **Device role.** For the future (A.7). Not part of v0.1.
 
-An implementation MUST support every participant count from 2 to 15 in the roles it claims. It MAY limit the counts it offers to its own users, and MUST say so when it refuses a code. A claim of conformance names the role and the document version, and rests on the vectors in §10 and the procedures in `conformance-suite-spec-v0.1-draft.md`.
+An implementation MUST support every participant count from 2 to 15 in the roles it claims, and MUST accept both kinds of code (§5.1, §5.1a). It MAY limit the counts it offers to its own users, and MUST say so when it refuses a code. A claim of conformance names the role and the document version, and rests on the vectors in §10 and the procedures in `conformance-suite-spec-v0.1-draft.md`.
 
 ## 10. Test vectors
 
@@ -782,7 +858,7 @@ The vectors are in `vectors/v1/` and `vectors/README.md` describes their formats
 
 | File | Covers |
 |---|---|
-| `code.json` | §5.1, §5.2: format, normalization, refusals, derivation |
+| `code.json` | §5.1, §5.1a, §5.2: both kinds of code, normalization, refusals, the easy-to-guess alert, derivation |
 | `hello.json` | §5.3: commitment, MAC, both hellos, refusals |
 | `pair.json` | §5.4: X25519, HKDF, low-order points |
 | `envelope.json` | §6.1 to §6.4: identities, nonces, AAD, sealing, structures to drop, bodies to refuse |
@@ -833,8 +909,8 @@ Message types (§6.2), error codes (§6.9), script types and networks (§6.6), `
 | Threat | Where it is answered |
 |---|---|
 | A stolen code used to interpose | the string, before anything else is sent (§6.8); a stall before the string is reported as possible interference |
-| A stolen code used to take a seat | the voice count, and the waiting screen of whoever was displaced (§6.8); a surplus arrival aborts (§5.3) |
-| Guessing the code from what a relay sees | 49.5 random bits and PBKDF2 (§5.1, §5.2); no user-chosen codes; forward secrecy bounds the gain (§5.4) |
+| A stolen code used to take a seat | the count of people, and the waiting screen of whoever was displaced (§6.8); a surplus arrival aborts (§5.3) |
+| Guessing the code from what a relay sees | 49.5 random bits and PBKDF2 for a generated code (§5.1, §5.2). For a supplied code, an alert when it is easy to guess, and then only the string comparison (§5.1a, §6.8). Forward secrecy bounds the gain in both cases (§5.4) |
 | Reflection, replay, reordering, loss | direction in the nonce, `to` and `from` under authentication, counters, gap rule (§6.4, §6.5) |
 | Two messages where one is expected | identity rule (§6.1) |
 | A participant who tells different people different things | everyone assembles; DESCRIPTOR_CONFIRM, network included (§6.6) |
@@ -852,16 +928,16 @@ The venue (a BIP, a versioned document of its own, or another body) is deferred 
 
 Until the freeze:
 
-- No one may call an implementation a "reference implementation" of MSP or claim to be "MSP compliant." "Implements MSP v0.1-draft.3" is accurate if it is true.
-- An implementation that offers MSP sessions MUST tell its users that the protocol has not been independently reviewed. Until the review in Appendix B is published it SHOULD offer them on test networks only, and MUST ask for a separate confirmation if it offers mainnet.
+- No one may call an implementation a "reference implementation" of this protocol or claim that it is "compliant" with it. "Implements the Multisig Session Protocol, v0.1-draft.4" is accurate if it is true.
+- An implementation that offers multisig sessions MUST tell its users that the protocol has not been independently reviewed. Until the review in Appendix B is published it SHOULD offer them on test networks only, and MUST ask for a separate confirmation if it offers mainnet.
 
 ## 14. Relationship to Keylay
 
-MSP grew out of Keylay (app.keylay.org, MIT), and Keylay is its intended first implementation. Keylay v0.10.0 (2026-12-23) does not implement this document. It connects two people per session with its own handshake and message format. It already does the following in the way this document asks: X25519 with an erased private key, PBKDF2 with the same function and cost, AES-256-GCM, local assembly of the wallet by each side with a comparison of the results, a duplicate-key check, and import of keys from several signing devices.
+The protocol grew out of Keylay (app.keylay.org, MIT), and Keylay is its intended first implementation. Keylay v0.10.0 (2026-12-23) does not implement this document. It connects two people per session with its own handshake and message format. It already does the following in the way this document asks: X25519 with an erased private key, PBKDF2 with the same function and cost, AES-256-GCM, local assembly of the wallet by each side with a comparison of the results, a duplicate-key check, and import of keys from several signing devices.
 
 | Area | This document | Keylay v0.10.0 |
 |---|---|---|
-| Code | 12 characters with a count and a check, generated only | 10 generated characters, or a user's own |
+| Code | 12 generated characters with a count and a check; or a person's own secret with both added, and an alert when it is easy to guess | 10 generated characters, or a user's own |
 | Participants | 2 to 15, enforced by clients | 2, one sender and one receiver, set by the relay |
 | Handshake | 109-byte hello with commitment; roll call; freeze | JSON hello repeated every 2 seconds, no commitment |
 | String comparison | mandatory, first | none |
@@ -916,7 +992,7 @@ Each pair and direction has its own chain: `CK0 = HKDF(K_AB, "MSP-V1-CK-ROOT" ||
 
 ## A.5 MLS
 
-MLS (RFC 9420) is the standard for group secrecy with recovery after compromise. It was not adopted: sessions last minutes, a dozen pairwise keys cost nothing, and a full implementation would dwarf the rest of a client that one person can read. Revisit it if MSP ever needs long-lived groups whose members change.
+MLS (RFC 9420) is the standard for group secrecy with recovery after compromise. It was not adopted: sessions last minutes, a dozen pairwise keys cost nothing, and a full implementation would dwarf the rest of a client that one person can read. Revisit it if the protocol ever needs long-lived groups whose members change.
 
 ## A.6 Evidence without a live comparison
 

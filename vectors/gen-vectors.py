@@ -16,7 +16,7 @@ from mspsession import Participant, C
 
 FILES = {}
 def put(name, spec, obj):
-    FILES[name] = json.dumps(dict(suite="msp-v1", draft="v0.1-draft.3", spec=spec, **obj), indent=1, ensure_ascii=False) + "\n"
+    FILES[name] = json.dumps(dict(suite="msp-v1", draft="v0.1-draft.4", spec=spec, **obj), indent=1, ensure_ascii=False) + "\n"
 
 rnd = lambda *label: sha256(("MSP-TEST|" + "|".join(map(str, label))).encode())
 hx = lambda b: b.hex()
@@ -37,12 +37,46 @@ bad = [("one character mistyped", CODE3[:5] + "p" + CODE3[6:]), ("two neighbors 
        ("Cyrillic look-alike is removed, leaving 11", CODE3[:10] + "\u0430" + CODE3[11:]),
        ("Kelvin sign is not a k (ASCII-only lowercasing)", CODE3.replace("k", "\u212a", 1))]
 s16 = "g" + "7k4m2xqtb9"; bad.append(("count character for 16 participants, valid check character", s16 + check_char(s16)))
-put("code.json", "5.1, 5.2", dict(
+SUPPLIED = [(3, "River Stone 88 Lamp"), (2, "bitcoin2024"), (5, "3516 2645 1324 6615 2433 1"), (15, "0123456789ilo ILO"),
+            (4, "x" + "7kq2m9vtr8" * 6 + "abc")]
+sup3 = supply_code(3, SUPPLIED[0][1]); ks, chs = derive_code(sup3)
+hide = lambda c, i, x: c[:i] + x + c[i + 1:]
+bad += [("a person's secret typed without the rest of the code", "bitcoin2024"),
+        ("supplied: one character mistyped", hide(sup3, 5, "w")), ("supplied: two neighbors swapped", sup3[:4] + sup3[5] + sup3[4] + sup3[6:]),
+        ("supplied: zero typed for the letter o", sup3.replace("o", "0")), ("supplied: check character left off", sup3[:-1]),
+        ("supplied: a check character that is never used (o)", sup3[:-1] + "o"),
+        ("supplied: the count changed from three to four", hide(sup3, 1, "4"))]
+for w, body in (("supplied: a count character for 16 participants", "ug" + "riverstone88lamp"), ("supplied: a count character outside the set (1)", "u1" + "riverstone88lamp"),
+                ("supplied: 31 characters, the last secret character and the check swapped", None), ("supplied: a secret of 9 characters", "u3" + "rivers88x"), ("supplied: a secret of 65 characters", "u3" + ("7kq2m9vtr8" * 7)[:65])):
+    if body is None:
+        c31 = supply_code(3, "quietharborlanternsdrift2024"); assert len(c31) == 31; bad.append((w, c31[:-2] + c31[-1] + c31[-2])); continue
+    bad.append((w, body + check_char(body)))
+dice = "3516264513246615243314562"; prose = "seventeenpurplelanternsdriftoverquietharbors"
+fresh = lambda label, k, chars: "".join(chars[b % len(chars)] for b in rnd("alert", label) + rnd("alert", label, 2))[:k]
+EASY = [("the known miss of Keylay's entropy meter", "bitcoin2024"), ("letters replaced by digits", "b1tc01n2024"), ("a name and a year", "satoshinakamoto2009"),
+        ("a passphrase everyone knows", "correcthorsebatterystaple"), ("one character repeated", "a" * 64), ("a sequence", "abcdefghijklmnopqrstuvwxyz0123456789"),
+        ("a short string repeated", "bitcoin2024" * 5), ("a telephone number and a year", "4477009001231984"), ("keyboard rows", "qwertyuiopasdfghjklzxcvbnm"),
+        ("a slogan and a year, in another language", "zanzendegiazadi1401"), ("33 characters counted", None),
+        ("runs that overlap", "abababababab"), ("random but short: the accepted false alarm", fresh("r16", 16, ALPHA))]
+base = fresh("p", 40, "abcdefghijklmnopqrstuvwxyz"); cut = next(k for k in range(33, 41) if len(counted(base[:k])) == 33); cut34 = next(k for k in range(33, 41) if len(counted(base[:k])) == 34)
+EASY = [(w, s if s else base[:cut]) for w, s in EASY];
+QUIET = [("25 rolls of a die", dice), ("rolls of a die and a word", dice + "dice"), ("an uncommon sentence", prose), ("34 characters counted", base[:cut34])]
+d20 = fresh("d20", 40, "1234567890"); first = lambda want: d20[:next(k for k in range(19, 41) if len(counted(d20[:k])) == want)]
+EASY.append(("19 digits counted", first(19))); QUIET.append(("20 digits counted", first(20)))
+assert all(easy_to_guess(s) for _, s in EASY) and not any(easy_to_guess(s) for _, s in QUIET), [(w, len(counted(s))) for w, s in EASY + QUIET]
+row = lambda w, s: dict(why=w, secret=s, counted=len(counted(s)))
+put("code.json", "5.1, 5.1a, 5.2", dict(
     alphabet=ALPHA,
     generate=[dict(participants=n, random10=t, code=make_code(n, t)) for n, t in ((2, "7k4m2xqtb9"), (3, "7k4m2xqtb9"), (9, "2222222222"), (10, "zzzzzzzzzz"), (15, "k8wdn3hvjc"))],
     accept=dict(inputs=spell, code=CODE3, participants=3),
     refuse=[dict(why=w, input=x, reason=raises(normalize_code, x)) for w, x in bad],
-    derive=dict(code=CODE3, salt_v1=hx(sha256(b"MSP-V1-KDF-SALT")), K_code=hx(k3), channel_id=hx(ch3))))
+    derive=dict(code=CODE3, salt_v1=hx(sha256(b"MSP-V1-KDF-SALT")), K_code=hx(k3), channel_id=hx(ch3)),
+    supplied=dict(
+        make=[dict(participants=n, typed=t, code=supply_code(n, t), shown=show_code(supply_code(n, t)), easy_to_guess=alert_for(supply_code(n, t))) for n, t in SUPPLIED],
+        accept=dict(inputs=[sup3, show_code(sup3), show_code(sup3).upper(), "U3 River Stone 88 Lamp " + sup3[-1] + "\n"], code=sup3, participants=3),
+        refuse_secret=[dict(why=w, secret=x, reason=raises(supply_code, 3, x)) for w, x in (("9 characters", "rivers88x"), ("65 characters", ("7kq2m9vtr8" * 7)[:65]), ("nothing is left of a secret in Cyrillic", "\u0440\u0435\u043a\u0430 \u043a\u0430\u043c\u0435\u043d\u044c \u043b\u0430\u043c\u043f\u0430"))],
+        derive=dict(code=sup3, K_code=hx(ks), channel_id=hx(chs)),
+        alert=[row(*x) for x in EASY], no_alert=[row(*x) for x in QUIET])))
 
 # ================================================================== hello.json
 kc = bytes(range(32)); pk = bytes(range(0x20, 0x40)); r = bytes(range(0x40, 0x60)); cm = commit(pk, r)
@@ -203,8 +237,8 @@ class Net:
 def act(net, seat, op, *a, **d):
     seat.do(op, *a, **d); net.run()
 
-def setup(label, n, m, st, net_, order, late=None):
-    code = make_code(n, "".join(ALPHA[b % 31] for b in rnd(label, "code")[:10])); net = Net()
+def setup(label, n, m, st, net_, order, code=None):
+    code = code or make_code(n, "".join(ALPHA[b % 31] for b in rnd(label, "code")[:10])); net = Net()
     names = ["Alice", "Bob", "Carol", "Dave"][:n]
     S = [Seat(net, x, label, code, initiator=(i == 0)) for i, x in enumerate(names)]
     for x in S: net.join(x)
@@ -232,6 +266,8 @@ code, S = setup("setup-3", 3, 2, 0, 0, [1, 2])
 record("setup-2of3", "Three people set up a 2-of-3 wallet. Alice confirms, opens, and contributes before Bob and Carol have compared the string, so both must hold her messages. Bob's key reaches Carol before she confirms.", code, S, result=summary(S[0].p.wallet))
 code, S = setup("setup-2", 2, 2, 2, 2, [1])
 record("setup-2of2-p2sh-signet", "Two people, nested script type, signet.", code, S, result=summary(S[0].p.wallet))
+code, S = setup("setup-supplied", 2, 2, 0, 1, [1], supply_code(2, "bitcoin2024"))
+record("setup-supplied-code", "Two people use a code that one of them made up (5.1a). The secret is easy to guess, so both programs must have alerted before the first hello. Nothing else differs.", code, S, easy_to_guess=True, result=summary(S[0].p.wallet))
 
 def fund(w, amounts, label):
     """A previous transaction paying the wallet at /0/i."""

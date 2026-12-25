@@ -1,4 +1,4 @@
-"""MSP v0.1-draft.3 participant state machine, written from the specification text. MIT.
+"""MSP v0.1-draft.4 participant state machine, written from the specification text. MIT.
 
 Used to generate and to verify the session vectors. Standard library only. Every
 nondeterministic input (key, nonce, time, user decision) is passed in, so a session

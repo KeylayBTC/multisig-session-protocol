@@ -1,6 +1,6 @@
 {
  "suite": "msp-v1",
- "draft": "v0.1-draft.3",
+ "draft": "v0.1-draft.4",
  "spec": "5 to 8",
  "warning": "Test keys. Never fund.",
  "format": "See vectors/README.md, 'Session scripts'.",

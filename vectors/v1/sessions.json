@@ -1,6 +1,6 @@
 {
  "suite": "msp-v1",
- "draft": "v0.1-draft.3",
+ "draft": "v0.1-draft.4",
  "spec": "5 to 8",
  "warning": "Test keys. Never fund.",
  "format": "See vectors/README.md, 'Session scripts'.",
@@ -802,6 +802,219 @@
     "descriptor": "sh(wsh(sortedmulti(2,[22dbb19e/48h/1h/0h/1h]tpubDFbt7PUgKXu93qDKXmE6pQghk9GsaP6LwYMuZ62iBbKUBXZF2xrwEQBu5tbzPjwvxcbs69cQ49XvVUXHYqJc1vN9rxcmBxkgF9g1gVBktYG/<0;1>/*,[7273211d/48h/1h/0h/1h]tpubDFUZqvQKNbYcqcmgkrYJ8Lr4zQqeZRs8wNcVmkTGcs9hHgn2BzGi4HJ17mYEovSwF8dt3KEARARDdVSzqMVoHLLgffGeEeEyK6WzBn2HXtz/<0;1>/*)))#uzcxvkvx",
     "descriptor_hash": "a671be639863651d6ec3cce55b7c4be890243719fb91e7c42d61d9946b5b41c6",
     "first_address": "2MzDR7gzX55EFxj8DPPdp1t8HMQ9tMvDeJ5"
+   }
+  },
+  {
+   "name": "setup-supplied-code",
+   "purpose": "Two people use a code that one of them made up (5.1a). The secret is easy to guess, so both programs must have alerted before the first hello. Nothing else differs.",
+   "code": "u2bitcoin2024j",
+   "participants": [
+    {
+     "name": "Alice",
+     "private": {
+      "code": "u2bitcoin2024j",
+      "sk": "7d7d7eb4eed7c7d60786d6722a693925cb8b5672fe972a3a066c060f90444978",
+      "pk": "934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879",
+      "r": "f87c135777ac6778e442e1ea271c72dce36637205d24281f9a61021cb3d54163",
+      "initiator": true,
+      "wallets": []
+     },
+     "steps": [
+      {
+       "do": "joined",
+       "send": [
+        [
+         "*",
+         "4d53502d48454c4c4f01800001934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879d9703c5ccd88dee9e2fb3adae359e0da616d8de19fd0ad58c47035313da6a45eec94f3f3f17e6126b7a41fd300657e83f668033340a7444113310bf40e192b1c"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "4d53502d48454c4c4f01800001d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf4218851f2ff24ddb63008db519ea6d7dc598b41771712e3fba69559c2abf6c3602f65a1483c1d1d02df68c5b2b4e05886d89ce4d066bae1b029a43d56397f11c0a2",
+       "send": [
+        [
+         "*",
+         "4d53502d48454c4c4f01000001934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879d9703c5ccd88dee9e2fb3adae359e0da616d8de19fd0ad58c47035313da6a45e97f414d86c1bedd03540e3919a958495736df9cc0faf3649ba5829ad7f47196e"
+        ],
+        [
+         "*",
+         "4d53502d48454c4c4f01800001934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879d9703c5ccd88dee9e2fb3adae359e0da616d8de19fd0ad58c47035313da6a45eec94f3f3f17e6126b7a41fd300657e83f668033340a7444113310bf40e192b1c"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "4d53502d48454c4c4f01800001d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf4218851f2ff24ddb63008db519ea6d7dc598b41771712e3fba69559c2abf6c3602f65a1483c1d1d02df68c5b2b4e05886d89ce4d066bae1b029a43d56397f11c0a2",
+       "send": [
+        [
+         "*",
+         "4d53502d48454c4c4f01000001934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879d9703c5ccd88dee9e2fb3adae359e0da616d8de19fd0ad58c47035313da6a45e97f414d86c1bedd03540e3919a958495736df9cc0faf3649ba5829ad7f47196e"
+        ],
+        [
+         "d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf421",
+         "a801010209034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb0601095834490516d1f8a874215f625157da21fd0773e6a9becae564f646aa51103586bf3dbd9020c834cc18c804957ea679311d4a33945de10a00"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "4d53502d48454c4c4f01000001d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf4218851f2ff24ddb63008db519ea6d7dc598b41771712e3fba69559c2abf6c3602fb49f95d9fa7789a1a810b11a83842ea5de824933aeecc9815b9c1a6c582f4822"
+      },
+      {
+       "do": "recv",
+       "msg": "a801010209034881b371b3aa197c5a04488440063230c252cb05482ef3126682ad634006010958348f322ed55bf76b35fc300365d323abc9db808475d73e5e93004b16e812dd1730bdcdb3395c1f5f58367b8d9877196a7d3faa46330a00",
+       "sas": "6315 3690 1934"
+      },
+      {
+       "do": "sas_match"
+      },
+      {
+       "do": "open_setup",
+       "terms": {
+        "m": 2,
+        "script_type": 0,
+        "network": 1,
+        "account": 0
+       },
+       "note": "Family vault",
+       "send": [
+        [
+         "d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf421",
+         "a801010201034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb0602095829261f62123418822f69656b3257204b25cbe42f3fd0d2be66f3a7a8dfc0091ba26935c79722594e54900a00"
+        ]
+       ]
+      },
+      {
+       "do": "contribute",
+       "key": "[7273211d/48h/1h/0h/2h]tpubDFUZqvQKNbYctMDXLsiawjTu6cXck3KNfRPQcHrvXafK6kjUk1wM4EUGj65VqCqzgvVMACwVBGURxNts1hZSV7dVxNBEY3JjeMQTXs1L3LZ",
+       "bridged": true,
+       "send": [
+        [
+         "d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf421",
+         "a801010202034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb060309589c5a7b26a3a27c614b2f4c077adcb122847c7361c22dbdcafafae928cbfd12000e6cc2c8d9581ae3a14fc5c55e8d25a8b72feb65e49a2629ee09b85e2dd15b9b763bf29f4af41305f41521f139f193177d4f2e82c6707d9682f9bafefdffd89f66f5b784861e86087516a73af6400c7130c67d9ac629ca4248f77e1f5b17ab1e2da3f19e4cd63a23bd74bc43c0b2777ef87b9098bb76c94ff28aa64be40a00"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "a801010202034881b371b3aa197c5a04488440063230c252cb05482ef3126682ad6340060209589c4689eaac5b026da41eac98ff0e146d220be4878b8b4b439798c4a49585109b0f52bc68d080dd2dd1089aad353ccd7c0246607d05f123fd08d0d59bff965f931741c4d5f98016243ad4dbf0d7d4511501c1ca38b11984141f85578d029efb39af8ff2159fb0fc548fb7017af39fbfe1c35dc5d2b45e003b1de68e08dbacb82a7fa2d67433768e91d15e4943d5630e199e93bf5c79f5b44cbc89bb64ab0a00",
+       "send": [
+        [
+         "d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf421",
+         "a801010203034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb0604095877ebcff30f05cccd6c99960b82f70cb6a37e40533d32bc75fd46f2b44ebf85995de55fa4798ba70e018b9803cb26daa2a2cc1a43e9b0f46969397bb34b3e4753133ba7d1da44f0853ace0ece3ca14648f1e8fc66e91871cffa0d207562dc07d8191b2ce976c297b6ebbe0285aa7b09474c0bdb814f0036bc0a00"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "a801010203034881b371b3aa197c5a04488440063230c252cb05482ef3126682ad634006030958775f35011d01c3fb857ed99ad39bda69175b1418e8f2f8c486ea50815ec3cc499c231e67a57023392193f1373a5e0377273f6e168553c10fa7108e75eee76957c5c66e50bef2296291b2834a9312fee2669ac9d3687b2f599de3a3944563afe2ad168352ffcbfab8cd8146ca5a43c7a50c0f7c50564880f50a00",
+       "outcome": {
+        "outcome": "wallet_agreed"
+       }
+      }
+     ],
+     "outcome": {
+      "outcome": "wallet_agreed"
+     }
+    },
+    {
+     "name": "Bob",
+     "private": {
+      "code": "u2bitcoin2024j",
+      "sk": "1ab89f709079fdb2c3630545ff5df8bcbb8766df0266dacaab39e228a1b9caa1",
+      "pk": "d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf421",
+      "r": "47986d551bf600dac309b2dda8e107917ec7ce08d97b11902a32a584475774b2",
+      "initiator": false,
+      "wallets": []
+     },
+     "steps": [
+      {
+       "do": "joined",
+       "send": [
+        [
+         "*",
+         "4d53502d48454c4c4f01800001d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf4218851f2ff24ddb63008db519ea6d7dc598b41771712e3fba69559c2abf6c3602f65a1483c1d1d02df68c5b2b4e05886d89ce4d066bae1b029a43d56397f11c0a2"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "4d53502d48454c4c4f01000001934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879d9703c5ccd88dee9e2fb3adae359e0da616d8de19fd0ad58c47035313da6a45e97f414d86c1bedd03540e3919a958495736df9cc0faf3649ba5829ad7f47196e",
+       "send": [
+        [
+         "*",
+         "4d53502d48454c4c4f01800001d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf4218851f2ff24ddb63008db519ea6d7dc598b41771712e3fba69559c2abf6c3602f65a1483c1d1d02df68c5b2b4e05886d89ce4d066bae1b029a43d56397f11c0a2"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "4d53502d48454c4c4f01800001934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879d9703c5ccd88dee9e2fb3adae359e0da616d8de19fd0ad58c47035313da6a45eec94f3f3f17e6126b7a41fd300657e83f668033340a7444113310bf40e192b1c",
+       "send": [
+        [
+         "*",
+         "4d53502d48454c4c4f01000001d3a3ae6fad3b70422d8828802649a443ff15140269dfeedf63644e0a71bbf4218851f2ff24ddb63008db519ea6d7dc598b41771712e3fba69559c2abf6c3602fb49f95d9fa7789a1a810b11a83842ea5de824933aeecc9815b9c1a6c582f4822"
+        ],
+        [
+         "934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879",
+         "a801010209034881b371b3aa197c5a04488440063230c252cb05482ef3126682ad634006010958348f322ed55bf76b35fc300365d323abc9db808475d73e5e93004b16e812dd1730bdcdb3395c1f5f58367b8d9877196a7d3faa46330a00"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "4d53502d48454c4c4f01000001934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879d9703c5ccd88dee9e2fb3adae359e0da616d8de19fd0ad58c47035313da6a45e97f414d86c1bedd03540e3919a958495736df9cc0faf3649ba5829ad7f47196e"
+      },
+      {
+       "do": "recv",
+       "msg": "a801010209034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb0601095834490516d1f8a874215f625157da21fd0773e6a9becae564f646aa51103586bf3dbd9020c834cc18c804957ea679311d4a33945de10a00",
+       "sas": "6315 3690 1934"
+      },
+      {
+       "do": "recv",
+       "msg": "a801010201034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb0602095829261f62123418822f69656b3257204b25cbe42f3fd0d2be66f3a7a8dfc0091ba26935c79722594e54900a00"
+      },
+      {
+       "do": "recv",
+       "msg": "a801010202034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb060309589c5a7b26a3a27c614b2f4c077adcb122847c7361c22dbdcafafae928cbfd12000e6cc2c8d9581ae3a14fc5c55e8d25a8b72feb65e49a2629ee09b85e2dd15b9b763bf29f4af41305f41521f139f193177d4f2e82c6707d9682f9bafefdffd89f66f5b784861e86087516a73af6400c7130c67d9ac629ca4248f77e1f5b17ab1e2da3f19e4cd63a23bd74bc43c0b2777ef87b9098bb76c94ff28aa64be40a00"
+      },
+      {
+       "do": "sas_match"
+      },
+      {
+       "do": "contribute",
+       "key": "[22dbb19e/48h/1h/0h/2h]tpubDFbt7PUgKXu97mZtotEahdekrie1aq3J4VRVUFLWSt15PemSiU4WbByDg4HKrBMqFgNNHPXUB7hBtGxkTLZ3WmHZkpfKZ6ZbHyfLX2cKcwe",
+       "bridged": false,
+       "send": [
+        [
+         "934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879",
+         "a801010202034881b371b3aa197c5a04488440063230c252cb05482ef3126682ad6340060209589c4689eaac5b026da41eac98ff0e146d220be4878b8b4b439798c4a49585109b0f52bc68d080dd2dd1089aad353ccd7c0246607d05f123fd08d0d59bff965f931741c4d5f98016243ad4dbf0d7d4511501c1ca38b11984141f85578d029efb39af8ff2159fb0fc548fb7017af39fbfe1c35dc5d2b45e003b1de68e08dbacb82a7fa2d67433768e91d15e4943d5630e199e93bf5c79f5b44cbc89bb64ab0a00"
+        ],
+        [
+         "934d34e736653e0fc427344ac830562a0255fc644669b555170663b4613ee879",
+         "a801010203034881b371b3aa197c5a04488440063230c252cb05482ef3126682ad634006030958775f35011d01c3fb857ed99ad39bda69175b1418e8f2f8c486ea50815ec3cc499c231e67a57023392193f1373a5e0377273f6e168553c10fa7108e75eee76957c5c66e50bef2296291b2834a9312fee2669ac9d3687b2f599de3a3944563afe2ad168352ffcbfab8cd8146ca5a43c7a50c0f7c50564880f50a00"
+        ]
+       ]
+      },
+      {
+       "do": "recv",
+       "msg": "a801010203034881b371b3aa197c5a04482ef3126682ad634005488440063230c252cb0604095877ebcff30f05cccd6c99960b82f70cb6a37e40533d32bc75fd46f2b44ebf85995de55fa4798ba70e018b9803cb26daa2a2cc1a43e9b0f46969397bb34b3e4753133ba7d1da44f0853ace0ece3ca14648f1e8fc66e91871cffa0d207562dc07d8191b2ce976c297b6ebbe0285aa7b09474c0bdb814f0036bc0a00",
+       "outcome": {
+        "outcome": "wallet_agreed"
+       }
+      }
+     ],
+     "outcome": {
+      "outcome": "wallet_agreed"
+     }
+    }
+   ],
+   "easy_to_guess": true,
+   "result": {
+    "descriptor": "wsh(sortedmulti(2,[22dbb19e/48h/1h/0h/2h]tpubDFbt7PUgKXu97mZtotEahdekrie1aq3J4VRVUFLWSt15PemSiU4WbByDg4HKrBMqFgNNHPXUB7hBtGxkTLZ3WmHZkpfKZ6ZbHyfLX2cKcwe/<0;1>/*,[7273211d/48h/1h/0h/2h]tpubDFUZqvQKNbYctMDXLsiawjTu6cXck3KNfRPQcHrvXafK6kjUk1wM4EUGj65VqCqzgvVMACwVBGURxNts1hZSV7dVxNBEY3JjeMQTXs1L3LZ/<0;1>/*))#xf3f0zwf",
+    "descriptor_hash": "c9e328a10eda481a992eea78b6c51cbf96fa4ece67c85518cc3c5699b3c50b91",
+    "first_address": "tb1qde7puf5x40un45cltv5kxrzq6pflnlgph5p7377ucd06j5lf9fxshy5hsf"
    }
   },
   {

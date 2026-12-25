@@ -6,6 +6,7 @@ const P = require('./psbt');
 const E = require('./envelope');
 const C = require('./crypto');
 const W = require('./wallet');
+const Code = require('./code');
 const { T } = E;
 const { encodeMap } = require('./cbor');
 const { Session } = require('./session');
@@ -223,6 +224,12 @@ title('Timers and endings, §5.3, §6.7, §6.8, §8.2');
   net.all((s) => s.tick(10 * MIN));
   check('a resend does not restart the idle clock', a.outcome?.code === 'timeout');
 
+  // §8.2: no request later than 90 minutes after the freeze.
+  net = start(); [a, b, d] = net.people;
+  const talk = (n) => { for (let i = 0; i < n; i++) { net.wait(18 * MIN); net.all((s) => s.run(() => s.sendAll(200, {}))); net.all((s) => { for (const p of s.held.values()) p.types.clear(); return { send: [] }; }); } };
+  talk(4); net.wait(17 * MIN); a.tick(2 * MIN);
+  check('a request at 91 minutes is refused by the requester itself', a.live && /too late/.test(refusal(() => a.request(c.psbt, c.wallet.descriptor, 1)) ?? ''));
+
   // §8.2: the total limit is 115 minutes for a requester and 120 for everyone else.
   const alive = (n, who, x) => { for (let i = 0; i < n; i++) { net.wait(20 * MIN); net.pass(who, who.run(() => who.sendTo(who.members().find((p) => p.pk.equals(x.pk)), 200, {}))); } };
   net = start(); [a, b, d] = net.people;
@@ -315,6 +322,84 @@ title('Timers and endings, §5.3, §6.7, §6.8, §8.2');
     const out = net.pass(a, a.sasDiffer());
     check('a requester that holds a signature aborts and does not combine', ended(a) && ended(b) && out.send.every(([, m]) => E.readEnvelope(m).t === T.ABORT));
   }
+}
+
+// ---------------------------------------------------------------- §5.1, §5.1a: codes
+title('Supplied codes, §5.1a');
+{
+  const rand = rng(12), ALL = 'abcdefghijklmnopqrstuvwxyz0123456789', reads = (s) => refusal(() => Code.parse(s)) === null;
+  const some = (n) => [...rand.bytes(n)].map((b) => ALL[b % 36]).join('');
+  const like = (c) => '01ilo'.includes(c) ? Code.SET['01ilo'.indexOf(c)] : c; // the character with the same value modulo 31
+  const slips = { substitutions: 0, unseen: new Set(), swaps: 0, unseenSwaps: [] };
+  for (let n = 10; n <= 64; n++) {
+    const { code } = Code.supply(n === 40 ? ALL + 'q0o2' : some(n), 2 + n % 14), L = code.length;
+    for (let i = 0; i < L; i++) {
+      for (const c of ALL) {
+        if (c === code[i]) continue;
+        slips.substitutions++;
+        if (reads(code.slice(0, i) + c + code.slice(i + 1))) slips.unseen.add([c, code[i]].sort().join(''));
+      }
+      if (i + 1 === L || code[i] === code[i + 1]) continue;
+      slips.swaps++;
+      if (reads(code.slice(0, i) + code[i + 1] + code[i] + code.slice(i + 2)) && like(code[i]) !== like(code[i + 1])) slips.unseenSwaps.push(`${L}:${i + 1}`);
+    }
+  }
+  check('one wrong character passes only as 0/2, 1/3, i/4, l/5 or o/6', [...slips.unseen].sort().join() === '02,13,4i,5l,6o', [...slips.unseen].sort().join());
+  check('swapped neighbors always show, the last character of the secret and the check included', slips.unseenSwaps.length === 0, slips.unseenSwaps.join());
+  // The random codes above rarely end in a pair where both characters may be a check character; here every such pair, at every length.
+  let ends = 0, missed = 0;
+  for (let n = 10; n <= 64; n++) {
+    const body = 'u3' + some(n - 1);
+    for (const a of Code.SET) {
+      const b = [...Code.SET].find((c) => reads(body + a + c));
+      if (a !== b) { ends++; if (reads(body + b + a)) missed++; }
+    }
+  }
+  check('the last two characters, swapped, at every length', ends > 1500 && missed === 0, `${missed} of ${ends}`);
+  console.log(`  ${slips.substitutions} substitutions, ${slips.swaps} swaps, codes of 13 to 67 characters`);
+
+  const reason = (fn) => refusal(fn) ?? 'accepted';
+  check('secrets of 9, 10, 64 and 65 characters', [9, 10, 64, 65].map((n) => reason(() => Code.supply(some(n), 3))).join() === 'length,accepted,accepted,length');
+  const body = (n) => 'u3' + some(n); // some check character fits, if the length does
+  check('codes of 12, 13, 67 and 68 characters that begin with u', [9, 10, 64, 65].map((n) => { const b = body(n); return [...Code.SET].filter((c) => reads(b + c)).length; }).join() === '0,1,1,0');
+  const why = (code) => reason(() => Code.parse(code));
+  check('too short or too long is said as such, whatever else is wrong', ['u', 'u2bitcoin202', body(9) + 'o', 'uz' + some(9), body(65) + '2', 'uz' + some(66)].every((x) => why(x) === 'length'));
+  check('then the count, then a check character outside the set, then a wrong one', ['uzriverstone88lampo', 'u3riverstone88lampo', 'u3riverstone88lampm'].map(why).join() === 'count,character,check');
+  check('counts of 1 and 16', [1, 16].every((n) => reason(() => Code.supply('riverstone88', n)) === 'count'));
+  let both = 0;
+  for (let i = 0; i < 5000; i++) { const g = Code.generate(2 + i % 14), p = Code.parse(g); if (g[0] === 'u' || 'secret' in p || g.length !== 12) both++; }
+  check('no generated code reads as a supplied one', both === 0 && ![...Code.SET].slice(0, 14).includes('u'));
+  check('what normalization took out of a secret is reported', Code.supply('caf\u00e9 river-stone 88', 3).lost === '\u00e9' && Code.supply("river-stone, '88'\n", 3).lost === '');
+  let short; try { Code.supply('река lamp 88', 3); } catch (x) { short = x; }
+  check('also when too little is left', short?.message === 'length' && short.lost.length === 4 && short.secret === 'lamp88');
+  check('a whole code typed as the secret is noticed', ['u3-riverstone88lamp-n', '37k4-m2xq-tb9a'].every((x) => Code.supply(x, 3).isCode) && !Code.supply('riverstone88lamp', 3).isCode);
+  // The same word typed on two systems, as one code point or as two: two rooms (§5.1a, joining with secret and number).
+  check('an accented letter gives two codes, by how the system writes it', new Set(['NFC', 'NFD'].map((f) => Code.supply('caf\u00e9 riverstone'.normalize(f), 3).code)).size === 2);
+}
+title('The easy-to-guess alert, §5.1a');
+{
+  // Left-out characters still take part in later runs and steps, and an earlier run may overlap: `ababa` counts 4.
+  check('a run that overlaps the earlier one', Code.counted('abaxababa') === 7 && Code.counted('ababa') === 4);
+  check('left-out characters still count as neighbors', Code.counted('abcdx') === 3 && Code.counted('abcdef') === 2);
+  check('steps up, down, by two and by none', ['123', 'cba', '246', 'aaa'].every((s) => Code.counted(s) === 2));
+  const digits = '35162645132466152433', c = cast(2);
+  check('20 digits pass, and a word with them; 19 and a word do not', !Code.easyToGuess('02238755421427269120') && !Code.easyToGuess('x02238755421427269120dice') && Code.easyToGuess('0223875542142726912') && Code.easyToGuess('0223875542142726912dice'));
+  check('only counted digits are digits: 20 of them, one left out', Code.counted(digits.slice(0, 19) + '3') === 19 && Code.easyToGuess(digits.slice(0, 19) + '3' + 'lamp'));
+  const at = (code, more) => new Session({ code, wallets: [c.wallet], ...more }), told = (out) => out.events.map(([e]) => e).join();
+  const { code } = Code.supply('river stone 88 lamp', 2), dice = Code.supply('3516264513246615243314562', 2).code;
+  const s = at(Code.display(code)), first = s.prepare();
+  check('the user is told before the program connects', told(first) === 'easy_to_guess' && first.send.length === 0 && s.state === 'NEW' && !told(s.joined()).includes('easy_to_guess'));
+  check('a supplied code cannot be joined without that step', [code, dice].every((x) => refusal(() => at(x).joined()) !== null) && refusal(() => at(c.code).joined()) === null);
+  check('no alert: a joiner is still told that a person made the code', told(at(dice).prepare()) === 'made_by_a_person');
+  check('and whoever starts with it, or uses a generated code, is not', told(at(dice, { initiator: true }).prepare()) === '' && told(at(c.code).prepare()) === '');
+  check('a code built from secret and number: told that these may differ, and no initiator', (() => { const x = at(dice, { built: true }); x.prepare(); return told(x.joined()).includes('code_may_differ') && !x.initiator; })());
+  // §5.1a against §6.8: two people who agreed on a secret in person may both press "start".
+  const [a, b] = [0, 1].map(() => new Session({ code, initiator: true, wallets: [c.wallet] })), events = [];
+  const pass = (from, out) => { const to = from === a ? b : a; events.push(...out.events.map(([e]) => e)); for (const [, m] of out.send) if (to.state !== 'NEW') pass(to, to.receive(m)); };
+  for (const x of [a, b]) { x.prepare(); pass(x, x.joined()); }
+  for (const x of [a, b]) pass(x, x.sasMatch());
+  pass(a, a.openSetup({ m: 2, script_type: 0, network: 1, account: 0 }));
+  check('two starters: nobody is asked to type the string, and the opening aborts both', !events.includes('type_string_heard') && [a, b].every((x) => x.outcome?.code === 'role_conflict'));
 }
 
 console.log(`checks: ${passed} passed, ${failed} failed`);

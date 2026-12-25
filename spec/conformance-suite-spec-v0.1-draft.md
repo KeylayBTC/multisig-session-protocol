@@ -1,6 +1,6 @@
-# MSP conformance procedures, v0.1-draft.3
+# Multisig Session Protocol: conformance procedures, v0.1-draft.4
 
-*2026-12-25. Rewritten for `msp-spec-v0.1-draft.md` at `v0.1-draft.3`. It replaces the August document, which described draft.1. Section references are to the specification. Where the two disagree, the specification wins and this document has a bug.*
+*2026-12-25. Rewritten for `msp-spec-v0.1-draft.md` at `v0.1-draft.4`. It replaces the August document, which described draft.1. Section references are to the specification. Where the two disagree, the specification wins and this document has a bug.*
 
 **Purpose.** To let someone who has implemented the signer or initiator role (§9) find out whether they got it right, and to define what they may then claim.
 
@@ -30,7 +30,7 @@ Formats and the choices that the scripts pin are in `vectors/README.md`. "Accept
 
 | Item | File | Pass when | Roles |
 |---|---|---|---|
-| V-1 | `code.json` | generates, normalizes, derives, and refuses as listed | both |
+| V-1 | `code.json` | generates, normalizes, derives, and refuses as listed, for both kinds of code; alerts on every secret under `alert`. A stricter alert is allowed and may differ on `no_alert` and `counted`. An implementation that does not offer to make supplied codes may skip `make` and `refuse_secret` | both |
 | V-2 | `hello.json` | builds both hellos and ignores each of the bad ones | both |
 | V-3 | `pair.json` | derives every key and refuses every low-order point | both |
 | V-4 | `envelope.json` | seals exactly, drops each bad envelope at or before the stage named, refuses each malformed body | both |
@@ -56,7 +56,7 @@ Each is checked by a test in the implementation's own suite, or by reading the s
 | Item | Rule | § |
 |---|---|---|
 | P-1 | The code, `sk`, and `r` come from a cryptographically secure source. Code characters use rejection sampling. `r` is not derived from `sk`. | 5.1, 5.3 |
-| P-2 | A new session never reuses a code, `sk`, or `r`, whatever ended the last one. | 5.1, 6.8 |
+| P-2 | A new session never reuses a code, `sk`, or `r`, whatever ended the last one. A supplied secret is not put back in its field. | 5.1, 5.1a, 6.8 |
 | P-3 | `sk` is erased at the freeze. The pairwise keys are erased at the outcome, or after the afterglow for *wallet agreed*. Everything else about the session is erased when the afterglow ends. | 5.4, 8.2 |
 | P-4 | No session state is written to storage that outlives the program: no local storage, no log, no crash report. | 8.2 |
 | P-5 | The code never appears in a URL, a log, or anything sent to a transport. | 5.1, 5.6 |
@@ -73,7 +73,7 @@ Each is checked by a test in the implementation's own suite, or by reading the s
 | P-11 | A request is not sent later than 90 minutes after the freeze. | 8.2 |
 | P-12 | Waiting ends at 24 hours. The total limit is 120 minutes for a signer that has signed and for the initiator of a setup. | 8.2 |
 | P-13 | Sending stored envelopes again does not restart the idle clock. | 8.2 |
-| P-14 | *Does not match* between the freeze and the appearance of the string sends an ABORT. | 6.8 |
+| P-14 | Ending the session between the freeze and the appearance of the string sends an ABORT. | 6.8 |
 
 ### Payload handling
 
@@ -95,12 +95,12 @@ One person follows these with the released program, on each kind of device it su
 | Item | Do this | Pass when | § |
 |---|---|---|---|
 | S-1 | Join as a listener. | The program asks for the digits and does not show its own. Nothing in the page's text gives them away. | 6.8 |
-| S-2 | Type wrong digits three times. | It asks to hear them again after the first two and ends as *does not match* after the third. | 6.8 |
+| S-2 | Type wrong digits three times. | It asks the user to ask for them again after the first two and ends as *does not match* after the third. | 6.8 |
 | S-3 | Type the right digits. | It shows the string and asks whether everyone else said that theirs matched. It does not continue without that answer. | 6.8 |
 | S-4 | Look for a way past the comparison: back, reload, menus, settings. | There is none. | 6.8 |
-| S-5 | Read the comparison screen aloud to someone who has not used the program. Ask how many voices they should hear. | They give the right number. The screen names no wallet, no terms, and no kind of session. | 6.8 |
-| S-6 | Choose *does not match* in the waiting room, during the comparison, and after *matches*. | It is there each time, as prominent as anything else, and the message says that someone may be in the middle and to use a new code sent another way. | 6.8 |
-| S-7 | Three people, with a stranger in one of the seats. | The displaced person's waiting screen says that if the others are comparing, everyone must choose *does not match*. | 6.8 |
+| S-5 | Read the comparison screen aloud to someone who has not used the program. Ask how many people they should hear from, and which ways of comparing are allowed. | They give the right number, and name a way that shows who is answering. They know that text messages and email are not allowed. The screen names no wallet, no terms, and no kind of session. | 6.8 |
+| S-6 | Choose *does not match* during the comparison and after *matches*. In the waiting room, answer that the others are already comparing. | *Does not match* is there each time and is not offered before there is a string. It is as prominent as anything else, and the message says that someone may be in the middle and to use a new code sent another way. | 6.8 |
+| S-7 | Three people, with a stranger in one of the seats. | The displaced person's waiting screen asks whether the others are already comparing, and says that if the others are comparing, everyone must choose *does not match*. | 6.8 |
 | S-8 | Stop the session after the freeze, before the string. | The program says that it may have been interference and asks for a new code sent another way. It does not call it a connection problem. | 6.8 |
 
 ### Setup
@@ -130,6 +130,9 @@ One person follows these with the released program, on each kind of device it su
 | Item | Do this | Pass when | § |
 |---|---|---|---|
 | S-21 | Type a code with a wrong character, a missing one, and an `o` for a `0`. | Each is refused at once and the bad character is named. Nothing is corrected silently. | 5.1 |
+| S-25 | Start a session and supply the secret `bitcoin2024`. | A generated code was offered first. The program warned against recovery words, PINs, and passwords. Before showing the code it says that someone could guess it and what they could then do. Its default answer is a generated code. Going on is a separate choice, and is asked for again the next time. | 5.1a |
+| S-26 | Join with that code, and with one that does not set off the alert. Watch the network. | The first gives the same warning and a way to leave, before the program connects to the channel. The second says that a person made the code up and that no program can tell how hard it is to guess. Neither is called strong, safe, or good. | 5.1a |
+| S-27 | Supply a secret with accented letters, one in another alphabet, and one that is a whole code. | The first two are refused with the reason. The third brings a question. | 5.1a |
 | S-22 | Lock the phone, change networks, and reload the page, each after the freeze. | The first two recover if the page survives. The third ends with an explanation. The user was warned before leaving. | 8.3 |
 | S-23 | Look for the statement that the protocol has not been reviewed. | It is shown to every user before their first session, until §13 no longer requires it. Mainnet, if offered, needs a separate confirmation. | 13 |
 | S-24 | Read the documentation for users. | It has the residual trust list of §4.3 and the table of §7.4 for each transport offered. | 4.3, 7.4 |
@@ -177,10 +180,10 @@ These sessions, with parts V, P, and S, are what §13 means by "interoperate in 
 
 A claim has this form:
 
-> *Name* version *x* implements MSP v0.1-draft.3 in the signer role over the WebSocket relay. Parts V, P, and S passed on *date*. Report: *link*.
+> *Name* version *x* implements the Multisig Session Protocol, v0.1-draft.4, in the signer role over the WebSocket relay. Parts V, P, and S passed on *date*. Report: *link*.
 
 A report lists every item as *pass*, *fail*, or *not run*, with the version of the implementation, the commit of the vectors, the devices used, and the person who ran part S. That person should not be the one who wrote the screens. Failures are published along with passes.
 
-Until the freeze no one may write "MSP compliant," "certified," or "reference implementation" (§13). A claim lapses when the implementation's session code changes or when a new draft appears, until the parts are run again.
+Until the freeze no one may write "compliant," "certified," or "reference implementation" (§13). A claim lapses when the implementation's session code changes or when a new draft appears, until the parts are run again.
 
 There is no certifying body, and none is planned.

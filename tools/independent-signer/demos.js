@@ -189,11 +189,11 @@ title('N5. A gap at a requester that holds a response: it combines, and §6.5, �
 title('T1. The total limit (§8.2): a requester now stops at 115 minutes, so the signer that signed learns the result');
 {
   const r = room(3, 'ABC'), { A, B } = r.people, { wallet, psbt, signed } = r.c;
-  r.wait(90 * 60);                      // 90 minutes on the call before the comparison is done
+  r.wait(84 * 60);                      // 84 minutes on the call before the comparison is done
   sasAll(r);
-  r.wait(5 * 60);
+  r.wait(5 * 60);                       // 89 minutes: a request may be sent until 90
   r.say('A', A.request(psbt, wallet.descriptor, 1));
-  r.wait(14 * 60);
+  r.wait(20 * 60);
   r.say('B', B.approve(signed[1]));     // 109 minutes after the freeze, the last at which it can; C never answers
   const late = [];                      // the relay holds A's message for four minutes
   r.drop = (from, b) => { if (from === 'A') late.push(b); return from === 'A'; };
@@ -251,7 +251,7 @@ title('G1. A signer that was offline when the request was sent (§8.2): its 25 m
   console.log(`   B approves, to nobody: ${r.show()}; B's record: signature may have been sent = ${B.outcome.signature_may_have_been_sent}`);
 }
 
-title('G2. A signer that froze later than the requester (§8.2): its 110 minutes can still end after the requester\'s 115');
+title('G2. A signer that froze later than the requester (§8.2): the last moment for a request, 90 minutes, now lets its idle limit end first');
 {
   const r = room(2, 'A'), { A } = r.people, { wallet, psbt, signed } = r.c;
   r.drop = (from) => from === 'A';      // A hears B, but B hears nothing for ten minutes
@@ -263,13 +263,39 @@ title('G2. A signer that froze later than the requester (§8.2): its 110 minutes
   r.drop = null;
   r.say('B', B.rejoined());
   r.wait(10);
-  r.wait(80 * 60);                      // on the call
+  r.wait(74 * 60);                      // on the call
   sasAll(r);
   r.wait(5 * 60);
   r.say('A', A.request(psbt, wallet.descriptor, 1));
-  r.wait(21 * 60);
+  r.wait(27 * 60);
   console.log(`   116 minutes after A froze: ${r.show()}`);
-  r.say('B', B.approve(signed[1]));
-  r.wait(120 * 60);
-  console.log(`   B approves, to nobody: ${r.show()}; B's record: signature may have been sent = ${B.outcome.signature_may_have_been_sent}`);
+  console.log(`   B's record: signature may have been sent = ${B.outcome?.signature_may_have_been_sent ?? false}`);
+}
+
+title('H1. Secrets that a person might choose, and that set off no alert (§5.1a)');
+{
+  const Code = require('./code');
+  const show = (list) => { for (const [s, why] of list) { const { secret, easy } = Code.supply(s, 3); console.log(`   ${easy ? 'ALERT ' : 'silent'} ${Code.counted(secret)} of ${secret.length} counted: ${s} (${why})`); } };
+  show([
+    ['1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa', 'the address in bitcoin\'s first block'],
+    ['000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f', 'the hash of that block'],
+    ['legal winner thank year wave sausage worth useful legal winner thank yellow', 'a published BIP-39 test phrase: 12 recovery words can fit'],
+    ['1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p', 'columns of the keyboard'],
+    ['1984-07-04 1987-12-25 2015-06-20', 'three dates in a family'],
+    ['our secret code for the wallet is bitcoin2024', 'words around a poor secret'],
+    ['351626451324661524331456341256 lamp', '30 rolls of a die and a word: a good one; it set the alert off under the first text of §5.1a'],
+  ]);
+  console.log('   and sensible ones that do set it off:');
+  show([['e7c4faebdb0f1c4adbea34dc59bf6e5a', '128 random bits, written in hexadecimal: this happens to about half of them'], ['correct horse battery staple', 'four words, though everyone knows these']]);
+}
+
+title('H2. A relay that has guessed a supplied code and puts itself in the middle (§7.4, §5.1a), before anyone compares');
+{
+  const { code } = require('./code').supply('river stone 88 lamp', 2);
+  const [a, m1, m2, b] = [true, false, true, false].map((initiator) => new Session({ code, initiator }));
+  for (const [x, y] of [[a, m1], [m2, b]]) {
+    const go = (from, out) => { const to = from === x ? y : x; for (const [, m] of out.send) if (to.state !== 'NEW') go(to, to.receive(m)); };
+    for (const s of [x, y]) { s.prepare(); go(s, s.joined()); }
+  }
+  console.log(`   A sees ${a.sas}, B sees ${b.sas}; the relay holds both strings (${m1.sas === a.sas && m2.sas === b.sas}) and both people's nonces (${[m1, m2].every((m) => m.members()[0].nonce !== null)})`);
 }

@@ -1,4 +1,4 @@
-"""MSP v0.1-draft.3 building blocks, written from the specification text. MIT.
+"""MSP v0.1-draft.4 building blocks, written from the specification text. MIT.
 
 Python standard library only. This is a test and vector library, not production
 code: nothing here is constant-time, and Python cannot reliably erase memory.
@@ -16,8 +16,11 @@ N_MIN, N_MAX = 2, 15
 class CodeError(ValueError):
     pass
 
-def check_char(first11):
-    return ALPHA[sum((i + 1) * VAL[c] for i, c in enumerate(first11)) % 31]
+VAL_SUPPLIED = {c: i for i, c in enumerate(ALPHA + "01ilo")}     # §5.1a: 0, 1, i, l, o are 31 to 35
+
+def check_char(body):
+    """§5.1 for the first 11 characters of a generated code, §5.1a for all but the last of a supplied one."""
+    return ALPHA[sum((i % 29 + 1) * VAL_SUPPLIED[c] for i, c in enumerate(body)) % 31]
 
 def make_code(n, ten):
     if not N_MIN <= n <= N_MAX or len(ten) != 10:
@@ -25,9 +28,49 @@ def make_code(n, ten):
     s = ALPHA[n - 2] + ten
     return s + check_char(s)
 
+def strip_code(text):
+    return re.sub(r"[^a-z0-9]", "", "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in text))
+
+def supply_code(n, secret):
+    """§5.1a: the code for a secret that a person made up."""
+    s = strip_code(secret)
+    if not N_MIN <= n <= N_MAX: raise CodeError("count")
+    if not 10 <= len(s) <= 64: raise CodeError("length")
+    body = "u" + ALPHA[n - 2] + s
+    return body + check_char(body)
+
+def show_code(code):
+    return f"{code[:2]}-{code[2:-1]}-{code[-1]}" if len(code) > 12 else "-".join((code[:4], code[4:8], code[8:]))
+
+def counted(secret):
+    """§5.1a: the characters that neither complete a repeat nor continue a step."""
+    kept = ""
+    for i in range(len(secret)):
+        if i >= 2:
+            if secret.find(secret[i - 2:i + 1]) < i - 2: continue
+            a, b, c = map(ord, secret[i - 2:i + 1])
+            if c - b == b - a: continue
+        kept += secret[i]
+    return kept
+
+def easy_to_guess(secret):
+    """§5.1a, on a normalized secret."""
+    kept = counted(secret)
+    return sum(c.isdigit() for c in kept) < 20 and len(kept) < 34
+
+def alert_for(code):
+    """What a program tells everyone who uses this normalized code."""
+    return len(code) > 12 and easy_to_guess(code[2:-1])
+
 def normalize_code(text):
-    """§5.1: returns (code, n) or raises CodeError with a reason word."""
-    s = re.sub(r"[^a-z0-9]", "", "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in text))
+    """§5.1, §5.1a: returns (code, n) or raises CodeError with a reason word."""
+    s = strip_code(text)
+    if s[:1] == "u":
+        if not 13 <= len(s) <= 67: raise CodeError("length")
+        if VAL.get(s[1], 99) > N_MAX - 2: raise CodeError("count")
+        if s[-1] not in VAL: raise CodeError("character")
+        if check_char(s[:-1]) != s[-1]: raise CodeError("check")
+        return s, VAL[s[1]] + 2
     if len(s) != 12:
         raise CodeError("length")
     if any(c not in VAL for c in s):

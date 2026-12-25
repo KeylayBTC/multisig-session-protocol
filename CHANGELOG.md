@@ -4,7 +4,23 @@ Every normative change to the specification is dated here. Section numbers refer
 
 **Release status.** v0.1-draft.2 was published on 2026-11-21 as the first public revision. Revisions are numbered `draft.N`; a revision that changes bytes on the wire says so, and implementations of different drafts are not expected to interoperate.
 
-## v0.1-draft.3 — 2026-12-25 (wire-incompatible with draft.2)
+## v0.1-draft.4 — 2026-12-25 (messages identical to draft.3; one more kind of code)
+
+Allows codes that people make up, which draft.3 had withdrawn. No hello, envelope, string, or relay rule changes. A draft.3 program refuses the new kind of code and interoperates otherwise.
+
+- **Supplied codes (§5.1, new §5.1a, §9).** A person may supply a secret of 10 to 64 letters and digits. The program adds a leading `u`, the count, and a check character. Every implementation must accept both kinds. Generated codes stay the default and the recommendation.
+- **The easy-to-guess alert (§5.1a).** A fixed test without a word list. It must be shown to the person who supplies the secret, before the code is used, and to everyone who joins with it, before their program connects. Continuing takes a deliberate choice each time. No supplied secret may be called strong.
+- **What a guessed code gives an attacker, and what it does not (§5.1a, §1.3, §7.4).**
+- **Warnings when a secret is typed (§5.1a):** never recovery words, a PIN, or a password in use; characters outside ASCII are refused, not dropped in silence; a secret is spent after one session.
+- **§6.8, §2:** the initiator is the participant whose user chose to start, not anyone whose program built the code.
+- **§5.2:** the password of the key derivation is the whole normalized code, of either kind.
+- **Vectors:** `code.json` gains a `supplied` section and refusals; `sessions.json` gains `setup-supplied-code`. Every earlier value is unchanged. The independent signer was updated from the text alone (`FINDINGS-round6.md`); its thirteen findings and six later ones are settled in this text.
+- **Conformance:** V-1 and P-2 extended; S-25 to S-27 added.
+- **How people compare (§6.8, 2026-12-26):** the instructions no longer assume a phone call. Any channel that shows who is answering will do: in person, a live call, voice messages, or a messenger with verified contacts. Voice messages are new to the list. In messages, each person sends the string back. People are counted, not voices. The bans on SMS, ordinary email, and unverified contacts stay, and so does the rule that every pair communicates directly. An encrypted application is recommended to groups that may be under surveillance. The string and every test value are unchanged.
+- ***Does not match* appears only when there is something to match (§6.8, §8.1, 2026-12-26).** Until then the waiting screen asks whether the others are already comparing, which is the case the button was there to catch. What the programs send is unchanged.
+- **Name (2026-12-26):** the abbreviation MSP is dropped. The formal name is still the Multisig Session Protocol, and what it gives people is called a multisig session. This is wording only: the labels (`MSP-V1-...`, `MSP-HELLO`), file names, test values, and this repository's address keep the letters, and no rule changes.
+
+## v0.1-draft.3 — 2026-12-25 (wire-incompatible with draft.2; superseded the same day)
 
 The first draft meant to be complete enough to implement. It adds groups, writes the missing test vectors, and settles every item that needed only a decision. The reasons, with the best argument against each, are in the author's decision log of the same date and in the explainer.
 

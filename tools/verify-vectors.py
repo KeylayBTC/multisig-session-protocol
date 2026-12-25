@@ -28,6 +28,15 @@ def code(j, ck):
     for x in j["accept"]["inputs"]: ck("normalize " + repr(x), normalize_code(x) == (j["accept"]["code"], j["accept"]["participants"]))
     for x in j["refuse"]: ck("refuse: " + x["why"], refused(normalize_code, x["input"]) == x["reason"])
     d = j["derive"]; k, c = derive_code(d["code"])
+    s = j["supplied"]; a = s["accept"]
+    for g in s["make"]:
+        made = supply_code(g["participants"], g["typed"])
+        ck("supply " + repr(g["typed"]), (made, show_code(made), alert_for(made)) == (g["code"], g["shown"], g["easy_to_guess"]) and normalize_code(made) == (made, g["participants"]))
+    for x in a["inputs"]: ck("normalize " + repr(x), normalize_code(x) == (a["code"], a["participants"]))
+    for x in s["refuse_secret"]: ck("refuse secret: " + x["why"], refused(supply_code, 3, x["secret"]) == x["reason"])
+    for want, rows in ((True, s["alert"]), (False, s["no_alert"])):
+        for x in rows: ck(f"alert {want}: " + x["why"], easy_to_guess(x["secret"]) is want and len(counted(x["secret"])) == x["counted"])
+    ck("supplied: K_code, channel_id", [x.hex() for x in derive_code(s["derive"]["code"])] == [s["derive"]["K_code"], s["derive"]["channel_id"]])
     ck("salt", sha256(b"MSP-V1-KDF-SALT").hex() == d["salt_v1"]); ck("K_code", k.hex() == d["K_code"]); ck("channel_id", c.hex() == d["channel_id"])
 
 def hello(j, ck):

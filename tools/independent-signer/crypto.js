@@ -1,6 +1,6 @@
 'use strict';
 // SPDX-License-Identifier: MIT
-// Primitives of MSP v0.1-draft.3 (spec §3, §5.2 to §5.4, §6.4, §6.8), plus the
+// Primitives of MSP v0.1-draft.4 (spec §3, §5.2 to §5.4, §6.4, §6.8), plus the
 // bitcoin encodings that §6.6a needs. Only node:crypto and BigInt are used.
 const nc = require('node:crypto');
 
